@@ -109,8 +109,8 @@ class CompartirTest {
             else -> emptyList()
         }
         assertTrue(textos(a.window.decorView).any { it.contains("Mandar a…") })
-        // pizarra-81: un PDF no va a Tiempos.
-        assertFalse(textos(a.window.decorView).any { it.contains("Llevar a Timón") })
+        // pizarra-87: un PDF (una factura) también va a Timón: se lleva su primera página.
+        assertTrue(textos(a.window.decorView).any { it.contains("Llevar a Timón") })
         assertFalse(a.isFinishing)
     }
 
@@ -125,12 +125,55 @@ class CompartirTest {
         assertFalse(m.contains("Agendar en Tiempos") || m.contains("Agendar en Timón"))
     }
 
-    @Test fun aTiempos_soloUnaFotoOUnTexto() {
+    @Test fun aTiempos_soloUnaFotoUnPdfOUnTexto() {
         assertTrue(puedeIrATiempos(1, "image/jpeg", ""))
         assertTrue(puedeIrATiempos(0, "text/plain", "¿qué día tengo odontólogo?"))
         assertFalse(puedeIrATiempos(2, "image/*", ""))
-        assertFalse(puedeIrATiempos(1, "application/pdf", ""))
+        assertTrue("pizarra-87: un PDF también", puedeIrATiempos(1, "application/pdf", ""))
+        assertFalse("pero no dos", puedeIrATiempos(2, "application/pdf", ""))
+        assertFalse("ni cualquier archivo", puedeIrATiempos(1, "application/zip", ""))
         assertFalse(puedeIrATiempos(0, "text/plain", "  "))
+    }
+
+    @Test fun unPdf_seReconocePorComoEmpieza_noPorElNombre() {
+        assertTrue(Imagenes.esPdf("%PDF-1.7".toByteArray()))
+        assertFalse(Imagenes.esPdf(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())))   // un JPEG
+        assertFalse(Imagenes.esPdf("%PD".toByteArray()))
+        assertFalse(Imagenes.esPdf(ByteArray(0)))
+    }
+
+    /** pizarra-87: con una foto, «Llevar a Timón» es UN toque: sube y abre el gasto; no pasa por la pantalla de Ajustes. */
+    @Test fun llevarUnaFoto_noPasaPorAjustes_yDiceQueSubeOQueFalla() {
+        val i = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, Uri.parse("content://x/f.jpg"))
+        val a = Robolectric.buildActivity(EnviarActivity::class.java, i).setup().get()
+        shadowOf(Looper.getMainLooper()).idle()
+        fun botones(v: android.view.View): List<android.widget.Button> = when (v) {
+            is android.widget.Button -> listOf(v)
+            is android.view.ViewGroup -> (0 until v.childCount).flatMap { botones(v.getChildAt(it)) }
+            else -> emptyList()
+        }
+        fun textos(v: android.view.View): List<String> = when (v) {
+            is android.widget.TextView -> listOf(v.text.toString())
+            is android.view.ViewGroup -> (0 until v.childCount).flatMap { textos(v.getChildAt(it)) }
+            else -> emptyList()
+        }
+        // Sin cuenta de Timón en este teléfono: lo dice, no se queda mudo.
+        botones(a.window.decorView).first { it.text.toString().contains("Llevar a Timón") }.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(textos(a.window.decorView).any { it.contains("entrá con tu cuenta de Timón") })
+        val siguiente = shadowOf(a).nextStartedActivity
+        assertNull("sin cuenta no abre nada", siguiente)
+    }
+
+    @Test fun elCodigo_noVuelveAPasarPorAjustesParaUnaFoto() {
+        val f = File("app/src/main/java/com/maurogasta/pizarra/Compartir.kt").takeIf { it.exists() } ?: File("src/main/java/com/maurogasta/pizarra/Compartir.kt")
+        val s = f.readText()
+        val cuerpo = s.substring(s.indexOf("private fun llevarATiempos()"), s.indexOf("private fun subirYAbrirElGasto"))
+        assertTrue("con un archivo sube y abre el gasto acá", cuerpo.contains("subirYAbrirElGasto(u)"))
+        assertFalse("y no manda al archivo a MainActivity", cuerpo.contains("MainActivity"))
+        val sube = s.substring(s.indexOf("private fun subirYAbrirElGasto"), s.indexOf("private fun llevarTextoATiempos"))
+        assertTrue(sube.contains("urlGasto(url)") && sube.contains("TiemposActivity"))
+        assertTrue("Timón es UNA sola app: NEW_TASK", sube.contains("FLAG_ACTIVITY_NEW_TASK"))
     }
 
     @Test fun variasFotos_seMandanYNoOfreceTiempos() {

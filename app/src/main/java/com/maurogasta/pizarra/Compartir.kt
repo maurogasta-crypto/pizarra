@@ -180,9 +180,11 @@ class GuardarReceptor : BroadcastReceiver() {
 }
 
 /** La ventanita que aparece en «Compartir»: qué se manda y a qué teléfono. */
-/** pizarra-81: «Llevar a Tiempos» sólo para lo que Tiempos sabe recibir: UNA foto (la factura) o un texto (la pregunta). */
+/** pizarra-81: «Llevar a Tiempos» sólo para lo que Tiempos sabe recibir: UNA foto (la factura) o un texto (la pregunta).
+    pizarra-87 (30-nov-2026, Mauro: «era una copia de pantalla, pero podría ser un PDF perfectamente»): también UN PDF,
+    del que se lleva la primera página como imagen (Imagenes.primeraPaginaDePdf). */
 fun puedeIrATiempos(archivos: Int, tipo: String, texto: String): Boolean =
-    if (archivos == 0) texto.isNotBlank() else archivos == 1 && tipo.startsWith("image/")
+    if (archivos == 0) texto.isNotBlank() else archivos == 1 && (tipo.startsWith("image/") || tipo == "application/pdf")
 
 class EnviarActivity : Activity() {
     private val uris = mutableListOf<Uri>()
@@ -191,6 +193,8 @@ class EnviarActivity : Activity() {
     private lateinit var dice: TextView
     private lateinit var lista: LinearLayout
     @Volatile private var mandando = false
+    @Volatile private var subiendo = false
+    private var botonTiempos: Button? = null
 
     override fun onCreate(estado: Bundle?) {
         super.onCreate(estado)
@@ -204,9 +208,10 @@ class EnviarActivity : Activity() {
         caja.addView(ScrollView(this).apply { addView(lista) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         caja.addView(dice)
         // pizarra-81: la única entrada de «Compartir». Una foto o un texto también puede ir a Tiempos.
-        if (puedeIrATiempos(uris.size, intent?.type.orEmpty(), texto)) caja.addView(Button(this).apply {
+        if (puedeIrATiempos(uris.size, tipoCompartido(), texto)) caja.addView(Button(this).apply {
             text = "📅 Llevar a Timón (factura o pregunta)"; isAllCaps = false
             setOnClickListener { llevarATiempos() }
+            botonTiempos = this
         })
         caja.addView(Button(this).apply { text = "Cancelar"; setOnClickListener { finish() } })
         setContentView(caja)
@@ -230,8 +235,60 @@ class EnviarActivity : Activity() {
         for (u in uris) info.add(datosDe(u))
     }
 
-    /** Lo mismo que hacía «Agendar en Tiempos»: MainActivity lo recibe como siempre, ahora por un intent explícito. */
+    /** El tipo de lo compartido: el del aviso, o —si no vino— el que dice quien lo guarda. */
+    private fun tipoCompartido(): String {
+        val t = intent?.type.orEmpty()
+        if (uris.size == 1 && (t.isEmpty() || t.endsWith("/*"))) return try { contentResolver.getType(uris[0]).orEmpty().ifEmpty { t } } catch (e: Throwable) { t }
+        return t
+    }
+
+    /**
+     * pizarra-87: «Llevar a Timón» con una FOTO o un PDF es UN toque: se sube acá y se abre el gasto en Timón con la foto ya
+     * leída. Antes pasaba por la pantalla de Ajustes y pedía un segundo toque («✨ Seguir en Timón»): quien no lo tocaba
+     * veía abrirse la app, como si nada, y la factura no llegaba nunca (30-nov-2026, la de Flor). Un texto sigue por MainActivity.
+     */
     private fun llevarATiempos() {
+        val u = uris.firstOrNull()
+        if (u != null) { subirYAbrirElGasto(u); return }
+        llevarTextoATiempos()
+    }
+
+    private fun subirYAbrirElGasto(u: Uri) {
+        if (subiendo || mandando) return
+        val n = Nube(this)
+        if (!n.conSesion || !n.esTiempos) { dice.text = "Primero entrá con tu cuenta de Timón (abrí la app) y volvé a compartir."; return }
+        subiendo = true
+        botonTiempos?.isEnabled = false
+        lista.removeAllViews()
+        dice.text = "Subiendo la factura…"
+        val app = applicationContext
+        thread {
+            val r = try { Result.success(Imagenes.subir(app, u)) } catch (e: Throwable) { Result.failure(e) }
+            runOnUiThread {
+                subiendo = false
+                r.fold({ url ->
+                    Bitacora.anotar(app, "compartir: factura subida, se abre el gasto")
+                    try {
+                        // NEW_TASK: la app de Timón es una sola; si ya estaba abierta, se le entrega la dirección (onNewIntent).
+                        startActivity(Intent(this, TiemposActivity::class.java).putExtra(EXTRA_URL, urlGasto(url))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                        finish()
+                    } catch (e: Throwable) {
+                        Bitacora.anotar(app, "compartir: no abrió Timón (${e.javaClass.simpleName})")
+                        botonTiempos?.isEnabled = true; dice.text = "La factura subió, pero no pude abrir Timón. Abrilo a mano."; pintarDestinos()
+                    }
+                }, { e ->
+                    Bitacora.anotar(app, "compartir: la factura no subió (${e.message})")
+                    botonTiempos?.isEnabled = true
+                    dice.text = "No pude subir la factura: ${e.message ?: "error"}. Probá de nuevo."
+                    pintarDestinos()
+                })
+            }
+        }
+    }
+
+    /** Lo mismo que hacía «Agendar en Tiempos»: MainActivity lo recibe como siempre, ahora por un intent explícito (sólo un texto). */
+    private fun llevarTextoATiempos() {
         val i = Intent(this, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType(intent?.type ?: "text/plain")
         if (texto.isNotBlank()) i.putExtra(Intent.EXTRA_TEXT, texto)
         uris.firstOrNull()?.let { i.putExtra(Intent.EXTRA_STREAM, it); i.clipData = android.content.ClipData.newRawUri("", it)

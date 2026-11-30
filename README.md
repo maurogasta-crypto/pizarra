@@ -12,6 +12,8 @@ cada uno está en § 1 de `protocolos/ARQUITECTURA.md` de `datos`.
 
 ## El widget «Hoy» (pizarra-84, plan «Timón», etapa 5)
 
+> **pizarra-87 (30-nov-2026): «Llevar a Timón» con una factura es UN toque, y acepta PDF.** Mauro: la copia de pantalla de un comprobante de Pix compartida desde la galería abría Timón «como si nada» y la factura no llegaba (el flujo pasaba por la pantalla de Ajustes y pedía un segundo toque, «✨ Seguir en Timón»). Ahora, desde la ventana de Compartir, **«📅 Llevar a Timón»** sube la foto (achicada a 1600 px) y abre **directo** el gasto de Timón (`?gasto=1&imagen=`), con la IA leyendo la factura; si falla dice por qué en la misma ventana, y si el teléfono no tiene cuenta de Timón lo avisa. **Un PDF** también (`puedeIrATiempos`): se lleva su **primera página** como imagen (`Imagenes.primeraPaginaDePdf`, con `PdfRenderer`; se reconoce por cómo empieza, `%PDF`, no por el nombre; uno con contraseña o roto lo dice). Un texto o una pregunta sigue por Ajustes. Falta tocar **Guardar** en el formulario de Timón: hasta ahí no se guarda nada.
+>
 > **pizarra-86 (23-nov-2026):** las **tareas que se repiten** (`repite` de Tiempos, nucleo-51): tacharla en el widget de tareas fijadas no la cierra, «Para cuándo» pasa a la próxima vez (`cuerpoTachar` con `proximaVez`, la misma cuenta que `cuerpoHecha` de Tiempos) y se ve tachada hasta ese día (`hechaPorAhora`); destacharla la trae para hoy. Tachar lee antes la tarea (dos lecturas más por toque). Y la **agenda** entiende una actividad de los chicos en **varios días** de la semana (`dias`, `eventoEnDia`). El widget «Hoy» no cambió: escribe la acción del renglón tal cual. **Publicar primero el sitio y después la app.**
 >
 > **pizarra-85 (19-nov-2026):** el renglón puede traer `proyecto` (el nombre de la cuenta, ya resuelto por `materializarHoy` de Tiempos, nucleo-48) y el widget lo pinta junto a la hora («Casa Verde · 17:00»); el orden sigue siendo el de Timón. Y el ⚙ flotante de la pantalla de Timón sale (tapaba la barra de abajo): los ajustes se abren desde «Más» → «Ajustes de la app» del sitio. **Publicar primero el sitio y después la app.**
@@ -55,7 +57,7 @@ Hecha» en Tiempos: lo ve todo el que comparte esa tarea.
 |---|---|
 | APK | release `ultimo` de este repositorio → `pizarra.apk` |
 | Base | Firebase `tiempos-71d42`, la de Tiempos, por REST; desde pizarra-14 también la de Casa Verde, CasaYourte o remate, para los avisos de quien no es de Tiempos |
-| Sello | `pizarra-86` (el `versionName`; en cada archivo de `app/src/main/java/…`) |
+| Sello | `pizarra-87` (el `versionName`; en cada archivo de `app/src/main/java/…`) |
 | Pruebas | `./gradlew test` — 281 casos al 19-nov (pizarra-85; 11 del widget «Hoy», `HoyTest`; 1 opcional omitido), que ABREN la app con Robolectric y tocan sus botones, sin red; + uno opcional contra una respuesta real |
 
 ## Cómo se usa
@@ -550,7 +552,8 @@ todo, cada 6 horas. La cuenta está arriba de `Despertar.kt`.
 ## 📤 Mandar cualquier cosa a otro teléfono (pizarra-73, `general:C5`)
 
 Desde cualquier app: **Compartir → «Pizarra»** (desde pizarra-81 es la única entrada).
-Una foto, un video, un PDF, varios a la vez, o un texto o un link.
+Una foto, un video, un PDF, varios a la vez, o un texto o un link. Con **una** foto o **un** PDF (o un texto) la ventana también ofrece
+**«Llevar a Timón»** (pizarra-87: sube la factura y abre el gasto en un toque).
 
 - **📡 Cerca** (si el enlace está conectado con el otro teléfono): el archivo
   va entero por el wi-fi de la casa o el Bluetooth, sin datos, hasta 200 MB, y
