@@ -1,0 +1,134 @@
+package com.maurogasta.pizarra
+
+import android.app.Activity
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
+import org.json.JSONObject
+
+/* pizarra-88 (2-dic-2026, Mauro: «que le llegue el mensaje de que está disponible para actualizar y se actualice», para todas las APK).
+   La app mira el release «ultimo» de este repo (a lo sumo cada 6 h): su título dice «pizarra · corrida N» y N es el `versionCode` que
+   le pone el workflow (`-PcodigoVersion=${{ github.run_number }}`). Si es más nuevo que el instalado, avisa (una notificación y una barra
+   en la pantalla principal) y «Actualizar» baja la APK y le pide a Android que la instale ENCIMA (misma firma: no se pierde nada). Android
+   siempre pide un toque para confirmar; eso no se puede saltear. Si el teléfono no deja instalar desde la app, se abre el permiso; si la
+   bajada falla, se abre el enlace en el navegador. Un hilo nunca tira. */
+
+const val RELEASE_ULTIMO = "https://api.github.com/repos/maurogasta-crypto/pizarra/releases/tags/ultimo"
+const val APK_ULTIMA = "https://github.com/maurogasta-crypto/pizarra/releases/download/ultimo/pizarra.apk"
+const val EXTRA_ACTUALIZAR = "actualizar"
+private const val CANAL_ACTUALIZAR = "actualizar"
+private const val CADA = 6 * 3600_000L
+
+/** La corrida que dice el título del release («pizarra · corrida 100» → 100). */
+fun corridaDelTitulo(t: String?): Int? = Regex("""corrida (\d+)""").find(t.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
+
+/** Hay que actualizar sólo si lo publicado es MÁS nuevo (una APK armada a mano, con un número más alto, no se pisa). */
+fun hayVersionNueva(instalada: Long, publicada: Int?): Boolean = publicada != null && publicada > instalada
+
+object Actualizar {
+    private fun prefs(c: Context) = c.getSharedPreferences("actualizar", Context.MODE_PRIVATE)
+
+    fun instalada(c: Context): Long {
+        val p = c.packageManager.getPackageInfo(c.packageName, 0)
+        return if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else @Suppress("DEPRECATION") p.versionCode.toLong()
+    }
+
+    /** La corrida nueva que ya se sabe que existe (null si no hay). */
+    fun nueva(c: Context): Int? = prefs(c).getInt("nueva", 0).takeIf { hayVersionNueva(instalada(c), it) }
+
+    fun revisar(c: Context, ya: Boolean = false, alTerminar: (Int?) -> Unit = {}) {
+        val p = prefs(c)
+        val ahora = System.currentTimeMillis()
+        if (!ya && ahora - p.getLong("mirado", 0) < CADA) { alTerminar(nueva(c)); return }
+        thread {
+            try {
+                val con = URL(RELEASE_ULTIMO).openConnection() as HttpURLConnection
+                con.connectTimeout = 10_000; con.readTimeout = 15_000
+                con.setRequestProperty("Accept", "application/vnd.github+json")
+                con.setRequestProperty("User-Agent", "timon-android")
+                val n = corridaDelTitulo(JSONObject(con.inputStream.bufferedReader().use { it.readText() }).optString("name"))
+                p.edit().putLong("mirado", ahora).putInt("nueva", n ?: 0).apply()
+                val nv = nueva(c)
+                if (nv != null && p.getInt("avisada", 0) != nv) { avisar(c, nv); p.edit().putInt("avisada", nv).apply() }
+                Bitacora.anotar(c, "actualizar: publicada ${n ?: "?"}, instalada ${instalada(c)}")
+                alTerminar(nv)
+            } catch (e: Throwable) {
+                Bitacora.anotar(c, "actualizar: no se pudo mirar (${e.javaClass.simpleName})")
+                try { alTerminar(nueva(c)) } catch (_: Throwable) { }
+            }
+        }
+    }
+
+    private fun avisar(c: Context, n: Int) {
+        try {
+            val nm = c.getSystemService(NotificationManager::class.java) ?: return
+            nm.createNotificationChannel(NotificationChannel(CANAL_ACTUALIZAR, "Versión nueva de Timón", NotificationManager.IMPORTANCE_DEFAULT))
+            val abrir = PendingIntent.getActivity(c, 88, Intent(c, MainActivity::class.java).putExtra(EXTRA_ACTUALIZAR, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val n2 = android.app.Notification.Builder(c, CANAL_ACTUALIZAR)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("Hay una versión nueva de Timón")
+                .setContentText("Tocá para actualizar (corrida $n).")
+                .setContentIntent(abrir).setAutoCancel(true).build()
+            nm.notify(CANAL_ACTUALIZAR.hashCode(), n2)
+        } catch (e: Throwable) { Bitacora.anotar(c, "actualizar: no se pudo avisar (${e.javaClass.simpleName})") }
+    }
+
+    /** Baja la APK nueva y le pide a Android que la instale encima. `decir` cuenta qué pasa. */
+    fun instalar(a: Activity, decir: (String) -> Unit) {
+        if (!a.packageManager.canRequestPackageInstalls()) {
+            decir("Permití «Instalar apps desconocidas» para Timón y volvé a tocar Actualizar.")
+            try { a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.packageName))) } catch (_: Throwable) { }
+            return
+        }
+        decir("Bajando la versión nueva…")
+        thread {
+            try {
+                val pi = a.packageManager.packageInstaller
+                val id = pi.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
+                pi.openSession(id).use { s ->
+                    val con = URL(APK_ULTIMA).openConnection() as HttpURLConnection
+                    con.instanceFollowRedirects = true; con.connectTimeout = 15_000; con.readTimeout = 60_000
+                    con.setRequestProperty("User-Agent", "timon-android")
+                    con.inputStream.use { ins -> s.openWrite("timon.apk", 0, -1).use { out -> ins.copyTo(out); s.fsync(out) } }
+                    val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                    s.commit(PendingIntent.getBroadcast(a, id, Intent(a, InstalarReceiver::class.java), flags).intentSender)
+                }
+                Bitacora.anotar(a, "actualizar: APK bajada, pidiendo instalar")
+                a.runOnUiThread { decir("Listo: confirmá «Actualizar» en la pantalla de Android.") }
+            } catch (e: Throwable) {
+                Bitacora.anotar(a, "actualizar: no se pudo bajar (${e.javaClass.simpleName})")
+                a.runOnUiThread {
+                    decir("No se pudo bajar desde la app; la abro en el navegador.")
+                    try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(APK_ULTIMA))) } catch (_: Throwable) { }
+                }
+            }
+        }
+    }
+}
+
+/** Lo que contesta Android al instalar: si pide la confirmación de la persona, se la muestra. */
+class InstalarReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        try {
+            when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)) {
+                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                    @Suppress("DEPRECATION") val confirmar = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
+                    c.startActivity(confirmar.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+                PackageInstaller.STATUS_SUCCESS -> Bitacora.anotar(c, "actualizar: instalada")
+                else -> Bitacora.anotar(c, "actualizar: Android dijo ${i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty().take(80)}")
+            }
+        } catch (e: Throwable) { Bitacora.anotar(c, "actualizar: ${e.javaClass.simpleName}") }
+    }
+}

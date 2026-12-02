@@ -659,3 +659,7 @@ crear una tarea que alguien borró.
 | `Alarmas.kt` | traer `alertas/`, programarlas, la notificación, la pantalla de «Apagar», el trabajo de cada hora |
 | `.github/workflows/apk.yml` | banco + APK + release `ultimo` |
 | `CONTEXTO.md` | **para una sesión nueva sin conocimiento del ecosistema**: qué es, cómo funciona, mapa de archivos, flujos, datos, reglas con su porqué, cómo se verifica y despliega, estado y glosario |
+
+## Actualizaciones (pizarra-88)
+
+La app mira cada tanto el release `ultimo` de este repo. Si hay una versión más nueva que la instalada, avisa con una notificación («Hay una versión nueva de Timón») y una barra arriba de la pantalla principal con **Actualizar**: baja la APK y Android pide confirmar la instalación, que va encima (misma firma, no se pierde nada). La primera vez hay que permitir «Instalar apps desconocidas» para Timón.

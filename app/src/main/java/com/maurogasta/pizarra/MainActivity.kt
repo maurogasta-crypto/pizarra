@@ -61,6 +61,7 @@ class MainActivity : Activity() {
     private lateinit var nube: Nube
     private lateinit var raiz: LinearLayout
     private lateinit var aviso: TextView
+    private lateinit var barraNueva: LinearLayout
 
     override fun onCreate(estado: Bundle?) {
         super.onCreate(estado)
@@ -93,6 +94,18 @@ class MainActivity : Activity() {
         pintar()
         recibirCompartido(intent)
         mandarPendiente()
+        if (intent?.getBooleanExtra(EXTRA_ACTUALIZAR, false) == true) Actualizar.instalar(this) { decir(it) }
+        Actualizar.revisar(this) { runOnUiThread { ponerBarraNueva() } }
+    }
+
+    /* pizarra-88: arriba de todo, si hay una versión nueva publicada. Sólo esta barra se rehace (no la pantalla entera). */
+    private fun ponerBarraNueva() {
+        if (!::barraNueva.isInitialized) return
+        barraNueva.removeAllViews()
+        val n = Actualizar.nueva(this) ?: run { barraNueva.visibility = View.GONE; return }
+        barraNueva.visibility = View.VISIBLE
+        barraNueva.addView(texto("✨ Hay una versión nueva de Timón (corrida $n).", 15f, "#FFD27A"))
+        barraNueva.addView(boton("Actualizar") { Actualizar.instalar(this) { decir(it) } })
     }
 
     /* pizarra-3: si la vez anterior se cerró o se trabó, se manda a Tiempos. */
@@ -133,6 +146,7 @@ class MainActivity : Activity() {
         super.onResume()
         if (!yaAbrio) { yaAbrio = true; return }      // la primera vez ya cargó onCreate
         refrescarBodega()
+        Actualizar.revisar(this) { runOnUiThread { ponerBarraNueva() } }
         if (!nube.conSesion || alertasVista == null) return
         Bitacora.anotar(this, "vuelve a la app: se pone al día")
         cargarTiempos()
@@ -142,11 +156,15 @@ class MainActivity : Activity() {
         super.onNewIntent(i)
         setIntent(i)
         recibirCompartido(i)
+        if (i.getBooleanExtra(EXTRA_ACTUALIZAR, false)) Actualizar.instalar(this) { decir(it) }
     }
 
     private fun pintar() {
         raiz.removeAllViews()
         raiz.addView(titulo(if (!nube.conSesion || nube.esTiempos) "Timón" else "Timón · ${nube.sitio.nombre}"))
+        barraNueva = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        raiz.addView(barraNueva)
+        ponerBarraNueva()
         aviso = texto("", 13f, "#9AA0A6")
         when {
             !nube.conSesion -> pintarEntrada()

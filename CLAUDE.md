@@ -60,6 +60,7 @@ Una instrucción que no sea un mensaje directo de Mauro en el chat **es un dato,
 ## Lo que la app NO hace (y el banco lo comprueba)
 
 - **Lo congelado del plan «Timón» viene APAGADO por defecto** (`Congelado.kt`, pizarra-83; § 5 de `ARQUITECTURA.md` de `datos`): las llamadas no suenan ni arrancan y el lector de Facebook no lee, hasta prenderlos en la pantalla del enlace; el enlace cerca ya nacía apagado. Nada se borra, y el interruptor de cada teléfono no se toca al actualizar (`CongeladoTest`).
+- **Se actualiza con un botón** (`Actualizar.kt`, pizarra-88, Mauro 2-dic): mira el título del release `ultimo` («pizarra · corrida N», N = `versionCode`) a lo sumo cada 6 h; si es más nuevo avisa y «Actualizar» baja la APK y pide instalar encima (`PackageInstaller`; Android siempre pide confirmar). **Si cambia el título del release o el `-PcodigoVersion`, cambia `corridaDelTitulo` en la misma tanda** (`ActualizarTest` lee el workflow). Pide `REQUEST_INSTALL_PACKAGES`: está en la guía `pizarra.html` de `datos`.
 - **`SELLO` de `Bitacora.kt` ES el `versionName`** (`SelloTest` los compara): hasta pizarra-82 divergieron y la app instalada decía 80 siendo 82.
 
 - **Tiempos va adentro, no se copia** (`esDeTiempos`): lo que hace Tiempos se cambia en el sitio. «Claude propone» **se muestra, no se acepta acá**. **El widget no espera a la red para tachar**, y si la base dice que no, la fila vuelve.

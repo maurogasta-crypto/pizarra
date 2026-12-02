@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- pizarra-88: «Actualizar» instala la APK nueva encima (Actualizar.kt). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- pizarra-62: el handy (Handy.kt). Se pide al grabar por primera vez. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- pizarra-63: las llamadas (Llamada.kt): el micrófono con la pantalla apagada y el altavoz. -->
@@ -73,6 +75,7 @@
                  Tiempos» que aceptaban una sola foto confundían al elegir varias. -->
         </activity>
 
+        <receiver android:name=".InstalarReceiver" android:exported="false" />
         <receiver
             android:name=".PizarraWidget"
             android:exported="false"
