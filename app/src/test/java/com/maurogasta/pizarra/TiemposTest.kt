@@ -171,9 +171,10 @@ class TiemposTest {
             prop("z", "gasto", "pendiente", "yo", "Un gasto"),
             prop("n", "analisis", "pendiente", "yo", ""),
             prop("m", "analisis", "aprobada", "yo", ""),
+            prop("d", "deseo", "pendiente", listOf("yo", "otro"), "Instituto Çarakura"),
         ), "yo")
-        assertEquals(listOf("a", "b", "c", "n"), r.map { it.id })
-        assertEquals("r-n", r[3].resumen)
+        assertEquals(listOf("a", "b", "c", "n", "d"), r.map { it.id })
+        assertEquals("r-n", r[3].resumen); assertEquals("Instituto Çarakura", r[4].titulo)
         assertEquals("Básquet", r[0].titulo); assertEquals("18:00", r[0].hora)
         assertTrue(consultaPropuestas().toString().contains("\"stringValue\":\"pendiente\""))
     }

@@ -433,7 +433,7 @@ class MainActivity : Activity() {
         if (ps.isEmpty()) { v.addView(texto("Nada pendiente.", 13f, "#9AA0A6")); return }
         for (p in ps) {
             val cuando = listOf(p.dia, p.hora).filter { it.isNotEmpty() }.joinToString(" ")
-            val que = (when (p.clase) { "consulta" -> "❓ "; "analisis" -> "📊 "; else -> "📅 " }) + p.titulo.ifEmpty { p.resumen }
+            val que = (when (p.clase) { "consulta" -> "❓ "; "analisis" -> "📊 "; "deseo" -> "⭐ "; else -> "📅 " }) + p.titulo.ifEmpty { p.resumen }
             v.addView(texto(que + (if (cuando.isNotEmpty()) "  · $cuando" else ""), 14f, "#F2F2F2"))
         }
         v.addView(boton("Ver y aceptar en Timón") { abrir(TIEMPOS_URL) })

@@ -190,6 +190,10 @@ aceptar en Tiempos» abre el sitio, donde están las tarjetas con Aceptar y
 Corregir. Aceptar escribe la agenda con la forma de `actividadDePropuesta`, y
 copiar esa lógica acá sería un dato en dos lugares.
 
+Desde pizarra-89 (6-dic-2026) también cuenta los **deseos que propone Claude**
+(clase «deseo», con ⭐): lugares de una exploración para pasar a los deseos. Se
+aceptan en Timón (`?explorar=<grupo>`); acá sólo se avisa que están.
+
 ## Compartir desde otra app (pizarra-7)
 
 «Compartir → Tiempos» aparece en Instagram, Facebook, TikTok, WhatsApp, el

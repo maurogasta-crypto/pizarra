@@ -493,7 +493,9 @@ data class Propuesta(val id: String, val clase: String, val resumen: String, val
 
 // pizarra-16 (10-oct-2026, tiempos:V11): «analisis» = lo que Claude analizó a
 // pedido (balances, gastos). Se lee en Tiempos; acá se avisa que está.
-val CLASES_PROPONE = listOf("agenda", "consulta", "analisis")
+// pizarra-89 (6-dic-2026, propone-9 de Tiempos): «deseo» = un lugar para la
+// lista de deseos (una exploración). Se acepta en Timón; acá se avisa que está.
+val CLASES_PROPONE = listOf("agenda", "consulta", "analisis", "deseo")
 
 fun consultaPropuestas(): JSONObject = JSONObject().put("structuredQuery", JSONObject()
     .put("from", JSONArray().put(JSONObject().put("collectionId", "propuestas")))
