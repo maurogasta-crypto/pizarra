@@ -51,7 +51,7 @@ jobs:
       # FIRMA_STORE_PASS, FIRMA_KEY_PASS, FIRMA_ALIAS), con una clave PROPIA de
       # la pizarra (decidido el 5-oct-2026: la de la Hilux no se puede leer de
       # vuelta de GitHub, y no hace falta), cargados por Mauro a mano en
-      # Settings → Secrets de ESTE repositorio. Paso a paso: README «La firma». Sin ellos se firma con
+      # Settings → Secrets de ESTE repositorio. Paso a paso: «La firma» en pizarra/README.md del repo privado de documentación. Sin ellos se firma con
       # la clave de depuración, que cambia en cada corrida, y se avisa.
       - name: Preparar la firma
         id: firma
@@ -68,7 +68,7 @@ jobs:
           fi
           printf '%s' "$FIRMA_JKS" | tr -d '[:space:]' | base64 -d > app/firma.jks
           if ! "$JAVA_HOME/bin/keytool" -list -keystore app/firma.jks -storepass "$FIRMA_STORE_PASS" > /dev/null 2>&1; then
-            echo "::error::El keystore de FIRMA_JKS no abre con FIRMA_STORE_PASS. Revisá que FIRMA_STORE_PASS sea la contraseña de pizarra.jks (README, «La firma»)."
+            echo "::error::El keystore de FIRMA_JKS no abre con FIRMA_STORE_PASS. Revisá que FIRMA_STORE_PASS sea la contraseña de pizarra.jks («La firma», en la documentación privada)."
             exit 1
           fi
           cat > key.properties <<PROPS

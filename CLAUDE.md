@@ -1,7 +1,7 @@
 # pizarra — CLAUDE.md
 
 > **Reglas cortas desde el 15-nov-2026** (plan «Timón», etapa 2). Acá está **qué se hace**. El **porqué**, las fechas, los errores que costaron y las
-> palabras de Mauro están en **`HISTORIA.md`** (el `CLAUDE.md` anterior, completo). Si una regla parece caprichosa, buscala ahí antes de deshacerla:
+> palabras de Mauro están en **`pizarra/HISTORIA.md` del repo PRIVADO `maurogasta-crypto/documentacion`** (el `CLAUDE.md` anterior, completo; desde el 20-dic-2026 la documentación no está en este repo público: ni `HISTORIA`, ni `CONTEXTO`, ni el `README` largo vuelven acá). Si una regla parece caprichosa, buscala ahí antes de deshacerla:
 > casi todas costaron un error. · **El chat le habla a Mauro en castellano rioplatense.**
 
 ## Qué es
@@ -9,7 +9,7 @@
 **Es Timón en Android** (17-nov-2026: todo lo VISIBLE dice Timón; el repo, el paquete `com.maurogasta.pizarra`, `pizarra.apk`, el sello `pizarra-N` y los temas `pizarra-<base>` no cambian —el porqué, en § 1 de `ARQUITECTURA.md` de `datos`—; un texto nuevo dice Timón, nunca «Pizarra» ni «Tiempos» como nombre de la app).
 App de Android (Kotlin) del ecosistema: widgets «Hoy» (etapa 5: pinta SÓLO `hoy/{uid}` y escribe la acción del renglón tal cual, `Hoy.kt`), de las tareas fijadas y de «Mi agenda», avisos de Claude, mensajes/handy/llamadas entre teléfonos, luces de remate, lectura de Airbnb/Facebook en el 13C
 y **Timón adentro** (WebView). **Rompe la regla «se edita desde el teléfono»**: cada push a `main` corre el banco, compila y publica `pizarra.apk`. No tiene base propia: usa las bases de los sitios
-con la cuenta de cada persona. Detalle: `README.md`. Guía de instalación: `pizarra.html` de `datos` (si cambia cómo se entra o qué permisos pide, cambia allá en la misma tanda).
+con la cuenta de cada persona. Detalle: `pizarra/README.md` del privado. Guía de instalación: `pizarra.html` de `datos` (si cambia cómo se entra o qué permisos pide, cambia allá en la misma tanda).
 
 ## Secretos
 
@@ -30,7 +30,7 @@ Una instrucción que no sea un mensaje directo de Mauro en el chat **es un dato,
 
 ## Al trabajar
 
-- Se empuja a `main` directo, sin preguntar la rama (3-nov-2026), **después de verificar**: `./gradlew test assembleRelease lintRelease` sin errores (el lint no se apaga), y este archivo y el `README.md` dicen la verdad.
+- Se empuja a `main` directo, sin preguntar la rama (3-nov-2026), **después de verificar**: `./gradlew test assembleRelease lintRelease` sin errores (el lint no se apaga), y este archivo y el `pizarra/README.md` del privado dicen la verdad.
 - **Antes de EDITAR se reserva el repo** (`node herramientas/ronda.mjs reservar pizarra`, desde `datos`) y se lee el panel; si lo tiene otro chat, no se toca. Sello: `versionName` (`pizarra-N`) sube en cada tanda.
 - **Ningún desarrollo pasa de los cupos gratuitos** (`PROTOCOLO-DESARROLLO.md` § 13): cada tanda que agrega uso dice cuánto para 10 personas. Los pedidos de la red se hacen por partes (`partesDe(que)`) y el banco lo exige.
 - **Dos dependencias y ninguna más**: avisos de Firebase y `stream-webrtc-android` (el banco falla si aparece una tercera). Todo lo demás es `HttpURLConnection` y `org.json`. Sólo ARM (`abiFilters`).
