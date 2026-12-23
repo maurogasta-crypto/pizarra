@@ -84,9 +84,12 @@ class AbrirActivity : Activity() {
                 // Leído en Casa Verde, Tiempos… (en fondo) y en la lista guardada del teléfono.
                 val app = applicationContext
                 with(Buzon) { app.avisosGuardados = app.avisosGuardados.map { if (it.id == aviso) it.copy(leido = true) else it } }
+                AppsWidget.dibujar(app)
                 thread(name = "leido") { try { Nube(app).marcarLeido(aviso) } catch (e: Throwable) { Bitacora.anotar(app, "avisos: no se pudo marcar leído: ${e.javaClass.simpleName}") } }
             }
+            val eco = intent.getStringExtra("app").orEmpty()   // pizarra-92: una celda de «Mis apps»
             when {
+                eco.isNotEmpty() -> startActivity(intentDeAppEco(this, eco))
                 intent.getStringExtra("que") == "charla" -> startActivity(Intent(this, CharlaActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .putExtra("clave", intent.getStringExtra("clave").orEmpty()))
                 url.isNotEmpty() -> try { startActivity(intentDe(this, url)) } catch (e: Throwable) {

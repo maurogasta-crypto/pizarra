@@ -230,6 +230,7 @@ class MainActivity : Activity() {
         val fila = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fila.addView(boton("⟳ Traer") { traerAvisos() })
         fila.addView(boton("⚙ Configurar") { configurarAvisos() })
+        fila.addView(boton("＋ Widget «Mis apps»") { ponerWidget(AppsWidget::class.java) })   // pizarra-92
         raiz.addView(fila)
         raiz.addView(texto("WhatsApp se prende o se apaga en «Mis avisos por WhatsApp» de tu sitio.", 12f, "#6F757B").apply {
             setOnClickListener { abrir(nube.sitio.panel) }
@@ -524,7 +525,7 @@ class MainActivity : Activity() {
         raiz.addView(boton("Salir") {
             nube.salir()
             Cache(this).filas = emptyList()
-            PizarraWidget.dibujar(this); AgendaWidget.dibujar(this); HoyWidget.dibujar(this)
+            PizarraWidget.dibujar(this); AgendaWidget.dibujar(this); HoyWidget.dibujar(this); AppsWidget.dibujar(this)
             pintar()
         })
         listaVista = lista
@@ -915,10 +916,10 @@ class MainActivity : Activity() {
         enSegundo({ hechas.forEach { nube.fijar(it.id, false) } }) { cargar() }
     }
 
-    private fun ponerWidget() {
+    private fun ponerWidget(cual: Class<*> = PizarraWidget::class.java) {
         val m = getSystemService(AppWidgetManager::class.java)
         if (m != null && m.isRequestPinAppWidgetSupported) {
-            m.requestPinAppWidget(ComponentName(this, PizarraWidget::class.java), null, null)
+            m.requestPinAppWidget(ComponentName(this, cual), null, null)
         } else {
             decir("Mantené apretada la pantalla de inicio → Widgets → Timón.")
         }

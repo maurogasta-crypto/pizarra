@@ -137,6 +137,7 @@ object Buzon {
     fun ponerAlDia(c: Context, nube: Nube): List<Aviso> {
         val todos = nube.avisos()
         c.avisosGuardados = todos
+        try { AppsWidget.dibujar(c) } catch (e: Throwable) { }   // pizarra-92: el numerito de «Mis apps»
         val p = prefs(c)
         val vistos = p.getStringSet("mostrados", emptySet()) ?: emptySet()
         val nuevos = paraNotificar(todos, vistos, System.currentTimeMillis(),
