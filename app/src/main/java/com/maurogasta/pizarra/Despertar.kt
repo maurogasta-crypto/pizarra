@@ -90,6 +90,8 @@ object Despertar {
         if (cuales.size == PARTES.size) p.edit().putLong("todo", ahora).apply()
         partes(c, cuales)
         // pizarra-78: el parte de salud, una vez por hora (Salud.kt).
+        // pizarra-90: la versión nueva se busca también sin abrir la app (a lo sumo cada 6 h, Actualizar.kt).
+        try { Actualizar.revisar(c.applicationContext) } catch (e: Throwable) { }
         kotlin.concurrent.thread(name = "salud") { try { Salud.subir(c.applicationContext) } catch (e: Throwable) { } }
     }
 

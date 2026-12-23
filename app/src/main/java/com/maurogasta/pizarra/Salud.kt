@@ -34,7 +34,7 @@ const val SALUD_EVENTOS = 40
 const val SALUD_RECIBIDOS = 80
 const val COLECCION_SALUD = "salud"
 /** Lo que de la bitácora es de comunicación. */
-private val PREFIJOS_COMUNICACION = listOf("enlace", "radio", "handy", "mensajes", "llamada", "archivo", "despertar", "compartir")
+private val PREFIJOS_COMUNICACION = listOf("enlace", "radio", "handy", "mensajes", "llamada", "archivo", "despertar", "compartir", "actualizar")
 
 fun esDeComunicacion(renglon: String): Boolean = PREFIJOS_COMUNICACION.any { renglon.startsWith(it) }
 

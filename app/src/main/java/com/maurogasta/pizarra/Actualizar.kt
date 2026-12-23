@@ -17,19 +17,23 @@ import kotlin.concurrent.thread
 import org.json.JSONObject
 
 /* pizarra-88 (2-dic-2026, Mauro: «que le llegue el mensaje de que está disponible para actualizar y se actualice», para todas las APK).
-   La app mira el release «ultimo» de este repo (a lo sumo cada 6 h): su título dice «pizarra · corrida N» y N es el `versionCode` que
+   pizarra-90 (23-dic-2026, Mauro: «queda desactualizada hasta reinstalar la versión»): hasta la 89 esto SÓLO se miraba en «Ajustes de
+   Timón», así que quien abre Timón por el ícono no se enteraba nunca (dos teléfonos se quedaron en la 88 con la 89 publicada). Ahora lo
+   miran también el ícono (TiemposActivity) y el trabajo de cada 10 minutos (Despertar.periodico), siempre con el mismo freno de 6 h: el
+   aviso llega sin abrir nada. Y la APK se baja como `Timon.apk`; `pizarra.apk` se sigue publicando, igual, para las versiones de antes.
+   La app mira el release «ultimo» de este repo (a lo sumo cada 6 h): su título dice «Timón · corrida N» y N es el `versionCode` que
    le pone el workflow (`-PcodigoVersion=${{ github.run_number }}`). Si es más nuevo que el instalado, avisa (una notificación y una barra
    en la pantalla principal) y «Actualizar» baja la APK y le pide a Android que la instale ENCIMA (misma firma: no se pierde nada). Android
    siempre pide un toque para confirmar; eso no se puede saltear. Si el teléfono no deja instalar desde la app, se abre el permiso; si la
    bajada falla, se abre el enlace en el navegador. Un hilo nunca tira. */
 
 const val RELEASE_ULTIMO = "https://api.github.com/repos/maurogasta-crypto/pizarra/releases/tags/ultimo"
-const val APK_ULTIMA = "https://github.com/maurogasta-crypto/pizarra/releases/download/ultimo/pizarra.apk"
+const val APK_ULTIMA = "https://github.com/maurogasta-crypto/pizarra/releases/download/ultimo/Timon.apk"
 const val EXTRA_ACTUALIZAR = "actualizar"
 private const val CANAL_ACTUALIZAR = "actualizar"
 private const val CADA = 6 * 3600_000L
 
-/** La corrida que dice el título del release («pizarra · corrida 100» → 100). */
+/** La corrida que dice el título del release («Timón · corrida 100» → 100). */
 fun corridaDelTitulo(t: String?): Int? = Regex("""corrida (\d+)""").find(t.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
 
 /** Hay que actualizar sólo si lo publicado es MÁS nuevo (una APK armada a mano, con un número más alto, no se pisa). */

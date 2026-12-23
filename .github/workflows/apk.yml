@@ -88,20 +88,23 @@ jobs:
           CORRIDA: ${{ github.run_number }}
           FIRMA_PROPIA: ${{ steps.firma.outputs.propia }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk pizarra.apk
+          # El archivo se llama Timon.apk desde pizarra-90 (Mauro, 23-dic-2026). El mismo, con el nombre viejo, sigue
+          # saliendo: las versiones 88 y 89 ya instaladas bajan «pizarra.apk» para actualizarse.
+          cp app/build/outputs/apk/release/app-release.apk Timon.apk
+          cp Timon.apk pizarra.apk
           if [ "$FIRMA_PROPIA" = "si" ]; then
             NOTA="Firmado con la clave propia: se instala encima de la versión anterior."
           else
             NOTA="⚠ Firmado con la clave de depuración: para instalarlo hay que desinstalar la anterior (se pierde sólo la sesión; lo elegido para la pizarra está en Tiempos)."
           fi
           cat > notas.md <<NOTAS
-          ## Bajá \`pizarra.apk\`
+          ## Bajá \`Timon.apk\`
 
-          Se instala tocándolo desde el navegador del teléfono.
+          Se instala tocándolo desde el navegador del teléfono. (\`pizarra.apk\` es el mismo archivo, para las versiones de antes.)
 
           $NOTA
 
           Corrida $CORRIDA, el $(date -u '+%Y-%m-%d %H:%M UTC').
           NOTAS
           gh release delete ultimo --yes --cleanup-tag || true
-          gh release create ultimo --title "pizarra · corrida $CORRIDA" --notes-file notas.md --prerelease pizarra.apk
+          gh release create ultimo --title "Timón · corrida $CORRIDA" --notes-file notas.md --prerelease Timon.apk pizarra.apk

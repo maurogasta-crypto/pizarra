@@ -59,6 +59,7 @@ class TiemposActivity : Activity() {
             return
         }
         Bitacora.anotar(this, "tiempos: abre adentro")
+        Actualizar.revisar(this)   // pizarra-90: el ícono abre ESTA pantalla; hasta la 89 sólo miraban los ajustes
         web = WebView(this).apply {
             setBackgroundColor(Color.parseColor("#14161a"))
             settings.javaScriptEnabled = true

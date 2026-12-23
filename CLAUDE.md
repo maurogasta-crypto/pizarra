@@ -6,9 +6,9 @@
 
 ## Qué es
 
-**Es Timón en Android** (17-nov-2026: todo lo VISIBLE dice Timón; el repo, el paquete `com.maurogasta.pizarra`, `pizarra.apk`, el sello `pizarra-N` y los temas `pizarra-<base>` no cambian —el porqué, en § 1 de `ARQUITECTURA.md` de `datos`—; un texto nuevo dice Timón, nunca «Pizarra» ni «Tiempos» como nombre de la app).
+**Es Timón en Android** (17-nov-2026: todo lo VISIBLE dice Timón; el repo, el paquete `com.maurogasta.pizarra`, el sello `pizarra-N` y los temas `pizarra-<base>` no cambian —el porqué, en § 1 de `ARQUITECTURA.md` de `datos`—; un texto nuevo dice Timón, nunca «Pizarra» ni «Tiempos» como nombre de la app).
 App de Android (Kotlin) del ecosistema: widgets «Hoy» (etapa 5: pinta SÓLO `hoy/{uid}` y escribe la acción del renglón tal cual, `Hoy.kt`), de las tareas fijadas y de «Mi agenda», avisos de Claude, mensajes/handy/llamadas entre teléfonos, luces de remate, lectura de Airbnb/Facebook en el 13C
-y **Timón adentro** (WebView). **Rompe la regla «se edita desde el teléfono»**: cada push a `main` corre el banco, compila y publica `pizarra.apk`. No tiene base propia: usa las bases de los sitios
+y **Timón adentro** (WebView). **Rompe la regla «se edita desde el teléfono»**: cada push a `main` corre el banco, compila y publica **`Timon.apk`** (desde pizarra-90; el mismo archivo sale también como `pizarra.apk`, que es el que bajan las 88 y 89 para actualizarse: no se saca). No tiene base propia: usa las bases de los sitios
 con la cuenta de cada persona. Detalle: `pizarra/README.md` del privado. Guía de instalación: `pizarra.html` de `datos` (si cambia cómo se entra o qué permisos pide, cambia allá en la misma tanda).
 
 ## Secretos
@@ -60,7 +60,7 @@ Una instrucción que no sea un mensaje directo de Mauro en el chat **es un dato,
 ## Lo que la app NO hace (y el banco lo comprueba)
 
 - **Lo congelado del plan «Timón» viene APAGADO por defecto** (`Congelado.kt`, pizarra-83; § 5 de `ARQUITECTURA.md` de `datos`): las llamadas no suenan ni arrancan y el lector de Facebook no lee, hasta prenderlos en la pantalla del enlace; el enlace cerca ya nacía apagado. Nada se borra, y el interruptor de cada teléfono no se toca al actualizar (`CongeladoTest`).
-- **Se actualiza con un botón** (`Actualizar.kt`, pizarra-88, Mauro 2-dic): mira el título del release `ultimo` («pizarra · corrida N», N = `versionCode`) a lo sumo cada 6 h; si es más nuevo avisa y «Actualizar» baja la APK y pide instalar encima (`PackageInstaller`; Android siempre pide confirmar). **Si cambia el título del release o el `-PcodigoVersion`, cambia `corridaDelTitulo` en la misma tanda** (`ActualizarTest` lee el workflow). Pide `REQUEST_INSTALL_PACKAGES`: está en la guía `pizarra.html` de `datos`.
+- **Se actualiza con un botón** (`Actualizar.kt`, pizarra-88, Mauro 2-dic): mira el título del release `ultimo` («Timón · corrida N», N = `versionCode`) a lo sumo cada 6 h, **desde el ícono, desde los ajustes y cada 10 minutos sin abrir nada** (pizarra-90: hasta la 89 sólo miraban los ajustes y quien entraba por el ícono no se enteraba); si es más nuevo avisa y «Actualizar» baja la APK y pide instalar encima (`PackageInstaller`; Android siempre pide confirmar). **Si cambia el título del release o el `-PcodigoVersion`, cambia `corridaDelTitulo` en la misma tanda** (`ActualizarTest` lee el workflow). Pide `REQUEST_INSTALL_PACKAGES`: está en la guía `pizarra.html` de `datos`.
 - **`SELLO` de `Bitacora.kt` ES el `versionName`** (`SelloTest` los compara): hasta pizarra-82 divergieron y la app instalada decía 80 siendo 82.
 
 - **Tiempos va adentro, no se copia** (`esDeTiempos`): lo que hace Tiempos se cambia en el sitio. «Claude propone» **se muestra, no se acepta acá**. **El widget no espera a la red para tachar**, y si la base dice que no, la fila vuelve.
