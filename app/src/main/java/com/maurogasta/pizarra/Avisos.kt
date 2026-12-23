@@ -55,13 +55,17 @@ val SITIOS = listOf(
     Sitio("remate", "remateTaller", "remate-acbc9", "AIzaSyB2ZT8nLzhcejyqdOA1Ipuwaipm3KTAaRU",
         "https://rematetaller.github.io/remate/interno/", "https://rematetaller.github.io/remate/interno/panel.html"),
     Sitio("panel", "El panel"),
+    Sitio("casapuntos", "Casa de Puntos"),
+    Sitio("harmonia", "BandoMaps"),
     Sitio("hilux", "La Hilux"),
 )
 
 fun sitio(id: String?): Sitio = SITIOS.firstOrNull { it.id == id && it.cuenta } ?: SITIOS[0]
 fun nombreSitio(id: String?): String = SITIOS.firstOrNull { it.id == id }?.nombre ?: (id ?: "").ifEmpty { "Claude" }
 
-data class Aviso(val id: String, val sitio: String, val tema: String, val texto: String, val creado: String, val leido: Boolean)
+data class Aviso(val id: String, val sitio: String, val tema: String, val texto: String, val creado: String, val leido: Boolean,
+                 /** pizarra-91 (reglas v30): «uid|teléfono» si va a UNO solo; vacío, a todos los de esa persona. */
+                 val aparato: String = "")
 
 private val ICONO = mapOf("urgente" to "⚠️", "llegada" to "🏡", "novedades" to "🔔", "pedido" to "💬",
     "resumen" to "📋", "recordatorio" to "⏰", "prueba" to "🔧")
@@ -87,7 +91,7 @@ fun avisosDeConsulta(respuesta: JSONArray): List<Aviso> = (0 until respuesta.len
     val texto = cadena(f, "texto").trim()
     if (id.isEmpty() || texto.isEmpty()) null
     else Aviso(id, cadena(f, "sitio"), cadena(f, "tema"), texto.take(600), cadena(f, "creadoEn"),
-        f.optJSONObject("leido")?.optBoolean("booleanValue", false) ?: false)
+        f.optJSONObject("leido")?.optBoolean("booleanValue", false) ?: false, cadena(f, "aparato").take(140))
 }.sortedByDescending { it.creado }
 
 /** Marcar UNO como leído: sólo el campo `leido` (es lo único que la regla deja). */
@@ -100,8 +104,10 @@ fun cuerpoLeido(docs: String, id: String): JSONObject = JSONObject().put("writes
 /** Los que hay que mostrar como notificación: sin leer y que este teléfono
  *  todavía no mostró. Los de más de 3 días no se notifican (quedan en la lista):
  *  una app recién instalada no puede llenar la barra con lo de la semana pasada. */
-fun paraNotificar(avisos: List<Aviso>, yaMostrados: Set<String>, ahora: Long): List<Aviso> = avisos.filter { a ->
-    !a.leido && a.id !in yaMostrados && (instante(a.creado)?.let { ahora - it < 3 * 24 * 3600 * 1000L } ?: false)
+fun paraNotificar(avisos: List<Aviso>, yaMostrados: Set<String>, ahora: Long, esteAparato: String = "",
+                  renombres: Map<String, String> = emptyMap()): List<Aviso> = avisos.filter { a ->
+    // pizarra-91: el que va a otro teléfono queda en la lista, pero acá no suena.
+    (a.aparato.isEmpty() || esteAparato.isEmpty() || nombreAlDia(a.aparato, renombres) == esteAparato) && !a.leido && a.id !in yaMostrados && (instante(a.creado)?.let { ahora - it < 3 * 24 * 3600 * 1000L } ?: false)
 }
 
 fun instante(iso: String): Long? = try { java.time.Instant.parse(iso).toEpochMilli() } catch (e: Exception) { null }
@@ -114,11 +120,11 @@ object Buzon {
         get() = try {
             val a = JSONArray(prefs(this).getString("lista", "[]"))
             (0 until a.length()).map { i -> a.getJSONObject(i).let {
-                Aviso(it.optString("id"), it.optString("sitio"), it.optString("tema"), it.optString("texto"), it.optString("creado"), it.optBoolean("leido")) } }
+                Aviso(it.optString("id"), it.optString("sitio"), it.optString("tema"), it.optString("texto"), it.optString("creado"), it.optBoolean("leido"), it.optString("aparato")) } }
         } catch (e: Exception) { emptyList() }
         set(v) = prefs(this).edit().putString("lista", JSONArray().apply {
             v.take(60).forEach { put(JSONObject().put("id", it.id).put("sitio", it.sitio).put("tema", it.tema)
-                .put("texto", it.texto).put("creado", it.creado).put("leido", it.leido)) } }.toString()).apply()
+                .put("texto", it.texto).put("creado", it.creado).put("leido", it.leido).put("aparato", it.aparato)) } }.toString()).apply()
 
     /** Un canal por sitio: así se silencia uno sin silenciar los demás. */
     fun crearCanales(c: Context) {
@@ -133,7 +139,8 @@ object Buzon {
         c.avisosGuardados = todos
         val p = prefs(c)
         val vistos = p.getStringSet("mostrados", emptySet()) ?: emptySet()
-        val nuevos = paraNotificar(todos, vistos, System.currentTimeMillis())
+        val nuevos = paraNotificar(todos, vistos, System.currentTimeMillis(),
+            nube.uid?.let { claveDe(it, nombreDelTelefono(c)) }.orEmpty(), Telefonos.renombres(c))
         nuevos.forEach { mostrar(c, it) }
         // Se recuerdan sólo los que siguen en la base: el conjunto no crece para siempre.
         val enLaBase = todos.map { it.id }.toSet()

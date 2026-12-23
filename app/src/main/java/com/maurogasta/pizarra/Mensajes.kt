@@ -170,7 +170,7 @@ fun cuerpoMensaje(docs: String, id: String, uid: String, nombre: String, disposi
 fun firmaMensaje(m: Mensaje, yo: String, miTelefono: String, nombres: Map<String, String> = emptyMap()): String {
     val quien = if (m.de == yo) "Yo" else m.nombre.ifBlank { "Alguien" }
     val tel = m.dispositivo.ifBlank { "" }
-    val base = if (tel.isEmpty() || (m.de == yo && tel == miTelefono)) quien else "$quien · $tel"
+    val base = if (tel.isEmpty() || tel == quien || (m.de == yo && tel == miTelefono)) quien else "$quien · $tel"
     if (m.para.isEmpty()) return base
     val (u, d) = m.para.substringBefore('|') to m.para.substringAfter('|')
     // A una persona entera: si soy yo, no hace falta decirlo; si es otra, su nombre.
@@ -179,9 +179,14 @@ fun firmaMensaje(m: Mensaje, yo: String, miTelefono: String, nombres: Map<String
     return "$base → $a"
 }
 
+/** pizarra-91 (reglas v30 de Timón): lo que escribe el chat de Claude. La regla no deja que otro firme así con su cuenta. */
+const val APARATO_CLAUDE = "Claude"
+
 /** ¿Es para mí? Para todos, para este teléfono, o de otra persona a cualquiera de mis teléfonos. */
 fun esParaMi(m: Mensaje, yo: String, miTelefono: String): Boolean =
-    m.para.isEmpty() || m.para == claveDe(yo, miTelefono) || (m.para.startsWith("$yo|") && m.de != yo)
+    m.para.isEmpty() || m.para == claveDe(yo, miTelefono) ||
+        // Claude elige el teléfono: si nombró uno, es para ése y no suena en los otros.
+        (if (m.dispositivo == APARATO_CLAUDE && m.de != yo) m.para == claveDePersona(yo) else m.para.startsWith("$yo|") && m.de != yo)
 
 /**
  * ¿Este mensaje es de la conversación con ese teléfono, vista desde ESTE? Desde pizarra-76 (Mauro, 28-oct:
@@ -220,7 +225,7 @@ fun conversaciones(ms: List<Mensaje>, yo: String, miTelefono: String): List<Conv
 
 /** El nombre de la pestaña: el APARATO primero; si es de otra persona, ella al lado, chiquito. */
 fun etiquetaConversacion(c: Conversacion, todas: List<Conversacion>, yo: String): String =
-    "📱 " + c.dispositivo.take(18) + (if (c.uid == yo) "" else " · " + c.nombre.take(10))
+    if (c.dispositivo == APARATO_CLAUDE && c.uid != yo) "🤖 Claude" else "📱 " + c.dispositivo.take(18) + (if (c.uid == yo) "" else " · " + c.nombre.take(10))
 
 /** Las pestañas del widget: hasta tres conversaciones, y la elegida siempre está. */
 fun pestanasDelWidget(cs: List<Conversacion>, elegida: String, cuantas: Int = 3): List<Conversacion> {
@@ -785,7 +790,7 @@ class CharlaActivity : Activity() {
 }
 
 /** pizarra-62 (Mauro: «quiero que la IA pueda auditar las comunicaciones… siempre se incluirá la IA»): quien escribe o habla lo sabe antes. */
-const val AVISO_CLAUDE_LEE = "🤖 Claude lee y escucha esta charla para convertir propuestas en trabajo."
+const val AVISO_CLAUDE_LEE = "🤖 Claude lee y escucha esta charla para convertir propuestas en trabajo, y puede escribirte acá."
 
 /** La ventana de escribir, en la mitad de ARRIBA de la pantalla (pizarra-67): el texto grande, ✕ y ➤. */
 class EscribirActivity : Activity() {

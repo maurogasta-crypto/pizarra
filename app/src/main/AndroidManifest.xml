@@ -38,6 +38,12 @@
     <!-- pizarra-70: para ver la firma de la app de la Hilux (EnlaceProveedor). -->
     <queries>
         <package android:name="uy.gasta.sitd_hilux" />
+        <!-- pizarra-91: las apps que un aviso puede abrir (APPS_PROPIAS de Abrir.kt). -->
+        <package android:name="com.maurogasta.casaverde" />
+        <package android:name="com.maurogasta.casayourte" />
+        <package android:name="com.maurogasta.remate" />
+        <package android:name="com.maurogasta.panel" />
+        <package android:name="com.maurogasta.casapuntos" />
     </queries>
 
 

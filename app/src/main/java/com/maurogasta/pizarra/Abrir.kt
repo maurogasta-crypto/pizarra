@@ -35,10 +35,43 @@ fun destinoDeAviso(a: Aviso): String {
     }
 }
 
-/** El Intent que abre una dirección: Tiempos adentro (pizarra-12), lo demás en el navegador. */
+/**
+ * pizarra-91 (Mauro, 23-dic: «mandar mensajes y notificaciones a cualquiera de las APK»): Timón es la central. El aviso
+ * llega acá y, si la app de ese sitio está instalada, el toque la abre en esa pantalla. Las de la plantilla `casaverde-apk`
+ * reciben la pantalla en «ruta». Paquete → desde dónde arranca (el `inicio` de su app.properties): si cambia allá, cambia acá
+ * y en `<queries>` del manifiesto (AppsTest los compara).
+ */
+val APPS_PROPIAS = linkedMapOf(
+    "com.maurogasta.casaverde" to "https://casaverdecanas.com.br/interno/",
+    "com.maurogasta.casayourte" to "https://casayourte.com/",
+    "com.maurogasta.remate" to "https://rematetaller.github.io/remate/interno/",
+    "com.maurogasta.panel" to "https://maurogasta-crypto.github.io/datos/",
+    "com.maurogasta.casapuntos" to "https://maurogasta-crypto.github.io/casapuntos/",
+)
+/** Páginas públicas que viven junto al panel pero son para bajar apps: van al navegador, que sabe descargar. */
+private val SIEMPRE_NAVEGADOR = setOf("apps.html", "pizarra.html")
+
+/** De qué app es una dirección y qué pantalla: paquete y ruta. Null: no es de ninguna, o la ruta no es de fiar (la misma forma que `rutaSegura` de la plantilla). */
+fun appDe(url: String): Pair<String, String>? {
+    val u = url.replaceFirst("https://www.", "https://")
+    val (paquete, base) = APPS_PROPIAS.entries.firstOrNull { u.startsWith(it.value) } ?: return null
+    val ruta = u.removePrefix(base)
+    if (!Regex("[A-Za-z0-9_./?=&#%-]{0,200}").matches(ruta) || ruta.startsWith("/") || ruta.contains("//") || ruta.contains("..")) return null
+    if (ruta.substringBefore('?').substringBefore('#') in SIEMPRE_NAVEGADOR) return null
+    return paquete to ruta
+}
+
+private fun intentDeApp(c: Context, url: String): Intent? {
+    val (paquete, ruta) = appDe(url) ?: return null
+    // Por su componente y no con el Intent del ícono: así, si ya está abierta, recibe la pantalla nueva.
+    val quien = c.packageManager.getLaunchIntentForPackage(paquete)?.component ?: return null
+    return Intent().setComponent(quien).putExtra("ruta", ruta).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+}
+
+/** El Intent que abre una dirección: Tiempos adentro (pizarra-12), la app del sitio si está instalada (pizarra-91), y si no el navegador. */
 fun intentDe(c: Context, url: String): Intent =
     (if (esDeTiempos(url)) Intent(c, TiemposActivity::class.java).putExtra(EXTRA_URL, url)
-     else Intent(Intent.ACTION_VIEW, Uri.parse(url))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+     else intentDeApp(c, url) ?: Intent(Intent.ACTION_VIEW, Uri.parse(url))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 /** Toques de los avisos (barra y widget) y de las novedades del widget de mensajes. */
 class AbrirActivity : Activity() {
