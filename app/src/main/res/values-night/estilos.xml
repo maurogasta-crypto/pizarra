@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Mensajes" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#7FD1B4</item>
+    </style>
+</resources>

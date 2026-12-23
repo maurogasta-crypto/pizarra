@@ -34,17 +34,14 @@ class TelefonosTest {
         assertFalse(esParaMi(ms[0], yo, "15"))
     }
 
-    @Test fun lasPestanas_tienenLosNombresDeHoy_yLoViejoSeJuntaConLoNuevo() {
+    @Test fun misOtrosTelefonos_conLosNombresDeHoy() {
         val ms = aplicarRenombres(listOf(
             m("1", yo, "Redmi 13C", "$yo|Redmi Note 9", "2026-10-28T10:00:00Z"),
             m("2", yo, "13C", "$yo|Redmi Note 9", "2026-10-29T10:00:00Z"),
             m("3", flor, "Galaxy A15", "$yo|Redmi Note 9")), renombres)
-        val cs = conversaciones(ms, yo, "Redmi Note 9")
-        val nombres = cs.map { it.dispositivo }.toSet()
-        assertEquals(setOf("13C", "A15"), nombres)
-        val con13 = cs.first { it.dispositivo == "13C" }
-        assertEquals("los dos mensajes del 13C, el de antes y el de ahora, en la misma", 2,
-            ms.count { enConversacion(it, con13, yo, "Redmi Note 9") })
+        assertEquals(setOf("$yo|*", "$flor|*"), conversaciones(ms, yo, "Redmi Note 9").map { it.clave }.toSet())
+        assertEquals("el de antes y el de ahora, el mismo teléfono", listOf("13C", "13C"),
+            ms.filter { esDeConversacion(it, "$yo|*", yo) }.map { desdeQueTelefono(it, "$yo|*", yo, "Redmi Note 9") })
     }
 
     @Test fun sinCambiosDeNombre_losMismosMensajes() {

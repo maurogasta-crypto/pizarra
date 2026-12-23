@@ -538,7 +538,7 @@ class MainActivity : Activity() {
        Bluetooth en el auto, sin internet. El resultado se dice AL LADO. */
     private fun pintarEnlace() {
         raiz.addView(subtitulo("📡 Enlace cerca (sin datos)"))
-        raiz.addView(texto("Para que tus teléfonos con Timón se avisen y se hablen: en la casa por el mismo wi-fi y en el auto por Bluetooth, sin datos; lejos, por internet. Las que entraron con una cuenta de Tiempos (la tuya o la de Florencia) se reconocen solas: no hace falta ningún código. Para el auto, emparejá los dos teléfonos UNA vez en los ajustes de Bluetooth de Android. Conviene dejarle a Pizarra la batería «sin restricciones».", 13f, "#9AA0A6"))
+        raiz.addView(texto("Para que tus teléfonos con Timón se avisen y se hablen: en la casa por el mismo wi-fi y en el auto por Bluetooth, sin datos; lejos, por internet. Los que entraron con una cuenta de Timón (la tuya o la de Florencia) se reconocen solos: no hace falta ningún código. Para el auto, emparejá los dos teléfonos UNA vez en los ajustes de Bluetooth de Android. Conviene dejarle a Timón la batería «sin restricciones».", 13f, "#9AA0A6"))
         val dice = texto("", 14f, "#E8D3A2")
         fun estado() { dice.text = if (EnlaceAjustes.prendido(this)) "Estado: ${EnlaceServicio.estado}" else "Apagado." }
         // pizarra-75 (Mauro: «un nombre más distintivo de cada dispositivo y un color diferente»).
@@ -796,7 +796,7 @@ class MainActivity : Activity() {
         bodegaVista?.text = listOf(
             if (acceso) "✔ Puede leer las notificaciones." else "✖ Todavía no puede leer las notificaciones. Si el interruptor sale gris: Ajustes → Aplicaciones → Timón → ⋮ → «Permitir ajustes restringidos», y volvé a tocar el botón.",
             if (b.conToken) "✔ Token de la bodega guardado." else "✖ Falta el token de la bodega (en Termux: cat ~/.config/bodega/token).",
-            Bodega.escucha(this).let { e -> if (!acceso) "" else if (e.ultima == 0L) "✖ Android todavía no conectó el lector: tocá «Subir ahora» (lo apaga y lo prende para destrabarlo)." else "✔ Escucha: última notificación ${horaCorta(isoUtc(e.ultima))}, ${e.hoy} hoy." },
+            Bodega.escucha(this).let { e -> if (!acceso) "" else if (e.ultima == 0L) "✖ Android todavía no conectó el lector: tocá «Subir ahora» (lo apaga y lo prende para destrabarlo)." else "✔ Escucha: última notificación ${cuandoCorto(isoUtc(e.ultima), java.time.LocalDate.now())}, ${e.hoy} hoy." },
             "Último envío: " + b.ultimaSubida.ifEmpty { "todavía nada" },
             if (b.ultimoError.isNotEmpty()) "Último problema: ${b.ultimoError}" else "",
         ).filter { it.isNotEmpty() }.joinToString("\n")

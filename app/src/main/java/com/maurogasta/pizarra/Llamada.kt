@@ -101,7 +101,7 @@ fun consultaSonando(): JSONObject = JSONObject().put("structuredQuery", JSONObje
 /** ¿Tiene que sonar en ESTE teléfono? Es para él (o para mi persona y no la hice yo), y es de los últimos 45 s. */
 fun suenaAca(l: Llamada, yo: String, miTelefono: String, ahora: Long): Boolean =
     l.estado == "llamando" && !(l.de == yo && l.dispositivo == miTelefono) &&
-        (l.para == claveDe(yo, miTelefono) || (l.para == claveDePersona(yo) && l.de != yo)) &&
+        (l.para == claveDe(yo, miTelefono) || l.para == claveDePersona(yo)) &&
         (instante(l.creado)?.let { ahora - it in -30_000L..SUENA_MS } ?: false)
 
 private fun s(v: String) = JSONObject().put("stringValue", v)
@@ -370,7 +370,7 @@ object Llamadas {
 
     fun perdida(c: Context, quien: String) {
         val nm = canal(c) ?: return
-        val pi = PendingIntent.getActivity(c, 63, Intent(c, CharlaActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val pi = PendingIntent.getActivity(c, 63, CharlaActivity.abrir(c, ""), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         try {
             nm.notify(("perdida:" + quien).hashCode(), Notification.Builder(c, CANAL_LLAMADAS).setSmallIcon(android.R.drawable.sym_call_missed)
                 .setContentTitle("📞 Llamada perdida").setContentText(quien).setContentIntent(pi).setAutoCancel(true).build())
@@ -446,7 +446,7 @@ class LlamadaActivity : Activity() {
         // llamadas apagadas (una entrante que ya suena no se corta: no sonó si estaban apagadas).
         if (intent?.getStringExtra("entrante") == null && !Congelado.llamadas(this)) {
             Bitacora.anotar(this, "llamada: no arrancó (apagadas: plan Timón)")
-            try { android.widget.Toast.makeText(this, "📞 Las llamadas están apagadas (plan Timón). Se prenden en la pantalla del enlace.", android.widget.Toast.LENGTH_LONG).show() } catch (e: Throwable) { }
+            try { android.widget.Toast.makeText(this, "Las llamadas están apagadas en este teléfono. Se prenden en Mensajes → Ajustes.", android.widget.Toast.LENGTH_LONG).show() } catch (e: Throwable) { }
             finish(); return
         }
         val d = resources.displayMetrics.density

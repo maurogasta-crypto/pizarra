@@ -23,7 +23,9 @@ class DespertarTest {
 
     @Test fun cadaQueDelServidor_tieneSuParte() {
         // Los `que` de despertar.mjs de Casa Verde (QUE_CAMBIO acá): ninguno cae en «todo» sin querer.
-        for (q in QUE_CAMBIO) assertTrue("$q", partesDe(q).isNotEmpty())
+        // pizarra-94: «reservas» y «pedidos» no traen nada a propósito: lo de Casa Verde llega en «Hoy», que arma Timón.
+        val deTimon = setOf("reservas", "pedidos")
+        for (q in QUE_CAMBIO) assertEquals("$q", q in deTimon, partesDe(q).isEmpty())
         assertTrue(QUE_CAMBIO.filter { it != "todo" }.all { partesDe(it).size < PARTES.size })
     }
 

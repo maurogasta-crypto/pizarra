@@ -1,23 +1,13 @@
 package com.maurogasta.pizarra
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Build
-import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.view.Gravity
-import android.view.WindowManager
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -151,7 +141,7 @@ object Handy {
                 Bitacora.anotar(app, "handy: no salió: " + (e.message ?: e.javaClass.simpleName))
                 Salud.contar(app, "audio.noSalieron")
                 val m = e.message ?: "no se pudo"
-                if (m.startsWith("La base no deja")) (if (handy) "Para el handy por internet hay que publicar las reglas v22 de Timón." else "Para mandar audios hay que publicar las reglas v18 de Tiempos.") else m
+                if (m.startsWith("La base no deja")) (if (handy) "Para el handy por internet hay que publicar las reglas v22 de Timón." else "Para mandar audios hay que publicar las reglas v18 de Timón.") else m
             }
             listo(error)
         }
@@ -176,12 +166,12 @@ object Handy {
     }
 
     /** Trae y reproduce un audio (el ▶ de una burbuja). En su hilo. */
-    fun escuchar(c: Context, id: String, dur: Int, dice: (String) -> Unit = {}) {
+    fun escuchar(c: Context, id: String, dur: Int, listo: () -> Unit = {}, dice: (String) -> Unit = {}) {
         val app = c.applicationContext
         thread {
             try {
                 val b = Nube(app).bajarAudio(id)
-                if (b == null) dice("Ese audio ya no está (se borran a los 30 días).") else reproducir(app, b, dur)
+                if (b == null) dice("Ese audio ya no está (se borran a los 30 días).") else { reproducir(app, b, dur); listo() }
             } catch (e: Throwable) { dice("No se pudo escuchar: " + (e.message ?: e.javaClass.simpleName)) }
         }
     }
@@ -209,66 +199,4 @@ object Handy {
         viejos.forEach { mios.remove(it) }
         p.edit().putString("mios", mios.toString()).putLong("limpio", System.currentTimeMillis()).apply()
     }
-}
-
-/** El 🎙 del widget: abre y ya está grabando; «Mandar» lo manda a la pestaña elegida (o a todos). */
-class HandyActivity : Activity() {
-    private var grabador: Grabador? = null
-    private lateinit var dice: TextView
-    private val reloj = Handler(Looper.getMainLooper())
-    private var para = ""
-    private var mandando = false
-
-    override fun onCreate(estado: Bundle?) {
-        super.onCreate(estado)
-        val n = Nube(this)
-        if (!n.conSesion || !n.esTiempos) { finish(); return }
-        para = intent.getStringExtra("clave").orEmpty()
-        val d = resources.displayMetrics.density
-        val caja = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20 * d).toInt(), (18 * d).toInt(), (20 * d).toInt(), (12 * d).toInt()) }
-        caja.addView(TextView(this).apply { text = "🎙 Handy"; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
-        val nombre = if (para.isEmpty()) "todos" else {
-            val yo = n.uid.orEmpty()
-            conversaciones(with(Charla) { mensajesGuardados }, yo, nombreDelTelefono(this))
-                .firstOrNull { it.clave == para }?.let { c -> etiquetaConversacion(c, emptyList(), yo).removePrefix("📱 ") } ?: "todos"
-        }
-        caja.addView(TextView(this).apply { textSize = 13f; setTextColor(Color.parseColor("#8A8F98")); text = "Para $nombre · hasta ${DURACION_MAXIMA} s\n$AVISO_CLAUDE_LEE" })
-        dice = TextView(this).apply { textSize = 22f; gravity = Gravity.CENTER; setPadding(0, (18 * d).toInt(), 0, (18 * d).toInt()) }
-        caja.addView(dice)
-        val botones = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
-        botones.addView(Button(this).apply { text = "Cancelar"; setOnClickListener { grabador?.cancelar(); finish() } })
-        botones.addView(Button(this).apply { text = "Mandar"; setOnClickListener { mandar() } })
-        caja.addView(botones)
-        setContentView(caja)
-        window.setLayout((resources.displayMetrics.widthPixels * 0.9).toInt(), WindowManager.LayoutParams.WRAP_CONTENT)
-        if (Handy.tienePermiso(this)) empezar()
-        else { dice.text = "Hace falta el permiso del micrófono."; requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 62) }
-    }
-
-    override fun onRequestPermissionsResult(codigo: Int, permisos: Array<out String>, resultados: IntArray) {
-        super.onRequestPermissionsResult(codigo, permisos, resultados)
-        if (codigo == 62 && Handy.tienePermiso(this)) empezar() else dice.text = "Sin el micrófono no se puede grabar."
-    }
-
-    private fun empezar() {
-        try {
-            grabador = Grabador(this).also { it.empezar { runOnUiThread { mandar() } } }
-            val tic = object : Runnable { override fun run() { val g = grabador ?: return; dice.text = "🔴 " + duracionTexto(g.segundos); reloj.postDelayed(this, 250) } }
-            reloj.post(tic)
-        } catch (e: Throwable) { dice.text = "No se pudo grabar: " + (e.message ?: e.javaClass.simpleName); grabador = null }
-    }
-
-    private fun mandar() {
-        if (mandando) return
-        val g = grabador ?: return
-        mandando = true; reloj.removeCallbacksAndMessages(null)
-        val r = g.terminar(); grabador = null
-        if (r == null) { dice.text = "Muy corto: no se mandó."; mandando = false; return }
-        dice.text = "Mandando…"
-        Handy.mandar(this, r.first, r.second, g.tipo, para) { error ->
-            runOnUiThread { if (error == null) finish() else { dice.text = error; mandando = false } }
-        }
-    }
-
-    override fun onDestroy() { reloj.removeCallbacksAndMessages(null); if (!mandando) grabador?.cancelar(); super.onDestroy() }
 }

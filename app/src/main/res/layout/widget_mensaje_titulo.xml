@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- pizarra-94: lo que separa a las personas de los avisos. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mensaje_seccion"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingTop="10dp"
+    android:paddingBottom="4dp"
+    android:textColor="#B9C0C8"
+    android:textSize="13sp" />

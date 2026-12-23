@@ -115,6 +115,8 @@ class TiemposActivity : Activity() {
     private fun desviar(url: String): Boolean {
         // pizarra-85: «Más» → «Ajustes de la app» pide ?app=ajustes: se abre MainActivity y no se carga nada.
         if (esDeTiempos(url) && url.contains("?app=ajustes")) { startActivity(Intent(this, MainActivity::class.java)); return true }
+        // pizarra-94: «Mensajes» de Timón abre la charla de verdad (voz, fotos, avisos que se van), no una copia.
+        if (esDeTiempos(url) && url.contains("?app=mensajes")) { startActivity(CharlaActivity.abrir(this, "")); return true }
         if (esDeTiempos(url)) return false
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { }
         return true

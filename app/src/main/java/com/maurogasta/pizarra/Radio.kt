@@ -278,29 +278,37 @@ object Altavoz {
     }
 }
 
-/** La radio: el botón grande que se mantiene apretado. */
+/**
+ * El handy: el botón grande que se mantiene apretado. Desde pizarra-94 se entra por «Hablar con el handy» de una
+ * conversación (extra «clave») y elige solo el camino: en vivo si el otro teléfono está cerca, por internet si no
+ * (`Pulsador`). Sin conversación, desde los ajustes, es el de cerca y para todos.
+ */
 class RadioActivity : Activity() {
     private lateinit var dice: TextView
     private val reloj = Handler(Looper.getMainLooper())
+    private var clave = ""
+    private var nombre = ""
+    private var paso = ""      // qué pasó con lo último que se dijo
 
     override fun onCreate(estado: Bundle?) {
         super.onCreate(estado)
+        clave = claveAlDia(intent.getStringExtra("clave").orEmpty()); nombre = intent.getStringExtra("nombre").orEmpty()
         val d = resources.displayMetrics.density
         val caja = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20 * d).toInt(), (18 * d).toInt(), (20 * d).toInt(), (12 * d).toInt()) }
-        caja.addView(TextView(this).apply { text = "📻 Handy cerca"; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        caja.addView(TextView(this).apply { text = if (clave.isEmpty()) "Handy cerca" else "Handy con $nombre"; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
         caja.addView(TextView(this).apply {
             textSize = 13f; setTextColor(Color.parseColor("#8A8F98"))
-            text = "Mantené apretado y hablá: se escucha en vivo en el otro teléfono, por el wi-fi de la casa o el Bluetooth del auto, sin datos. Uno por vez. No se graba."
+            text = if (clave.isNotEmpty()) "Mantené apretado y hablá: le suena solo, sin que toque nada. Si el otro teléfono está cerca, en vivo y sin datos; si no, por internet apenas soltás (y queda en la charla)." else "Mantené apretado y hablá: se escucha en vivo en el otro teléfono, por el wi-fi de la casa o el Bluetooth del auto, sin datos. Uno por vez. No se graba."
         })
         dice = TextView(this).apply { textSize = 15f; gravity = Gravity.CENTER; setPadding(0, (12 * d).toInt(), 0, (12 * d).toInt()) }
         caja.addView(dice)
         val boton = Button(this).apply {
-            text = "🎙 Mantené apretado para hablar"; textSize = 18f
+            text = "Mantené apretado para hablar"; isAllCaps = false; textSize = 18f
             minHeight = (120 * d).toInt()
             setOnTouchListener { v, e ->
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> { empezar(); true }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { Radio.soltar(); v.performClick(); true }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { soltar(e.actionMasked == MotionEvent.ACTION_CANCEL); v.performClick(); true }
                     else -> false
                 }
             }
@@ -314,11 +322,21 @@ class RadioActivity : Activity() {
         caja.addView(Button(this).apply { text = "Cerrar"; setOnClickListener { finish() } })
         setContentView(caja)
         window.setLayout((resources.displayMetrics.widthPixels * 0.92).toInt(), WindowManager.LayoutParams.WRAP_CONTENT)
-        if (!EnlaceAjustes.prendido(this)) dice.text = "El enlace cerca está apagado: prendelo en los ajustes de Timón."
-        else { EnlaceServicio.buscarYa(this); tic() }
+        if (clave.isEmpty() && !EnlaceAjustes.prendido(this)) dice.text = "El enlace cerca está apagado: prendelo en los ajustes de Timón."
+        else { if (EnlaceAjustes.prendido(this)) EnlaceServicio.buscarYa(this); tic() }
+    }
+
+    private fun soltar(cancelar: Boolean) {
+        if (clave.isEmpty()) Radio.soltar() else if (Pulsador.modo.isNotEmpty()) Pulsador.soltar(this, cancelar) { t -> runOnUiThread { paso = t; tic() } }
     }
 
     private fun tic() {
+        reloj.removeCallbacksAndMessages(null)
+        if (clave.isNotEmpty()) {
+            val cerca = EnlaceAjustes.prendido(this) && destinoCerca(clave, EnlaceServicio.cercanos()) { telefonosConocidos(with(Charla) { mensajesGuardados }, it) }
+            dice.text = when { Pulsador.modo.isNotEmpty() -> "🔴 Hablando… soltá para terminar"; paso.isNotEmpty() -> paso; cerca -> "Está cerca: te escucha en vivo"; else -> "Va por internet" }
+            reloj.postDelayed({ tic() }, 1_000); return
+        }
         val acuse = EnlaceServicio.ultimoAcuse.takeIf { System.currentTimeMillis() - EnlaceServicio.ultimoAcuseEn < 20_000L }
         dice.text = when {
             Radio.hablando -> "🔴 Hablando…"
@@ -329,13 +347,18 @@ class RadioActivity : Activity() {
     }
 
     private fun empezar() {
+        if (clave.isNotEmpty()) {
+            paso = ""
+            if (!Pulsador.apretar(this, clave, nombre) { t -> runOnUiThread { paso = t } }) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 71)
+            tic(); return
+        }
         if (!EnlaceAjustes.prendido(this)) return
         if (!Radio.tienePermiso(this)) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 71); return }
         Radio.hablar(this)
     }
 
-    override fun onPause() { Radio.soltar(); super.onPause() }
-    override fun onDestroy() { reloj.removeCallbacksAndMessages(null); Radio.soltar(); super.onDestroy() }
+    override fun onPause() { soltar(true); super.onPause() }
+    override fun onDestroy() { soltar(true); reloj.removeCallbacksAndMessages(null); super.onDestroy() }
 }
 
 /** «🚙 En vivo»: lo que manda el detector, cerca o por internet, mientras esta pantalla está abierta. */

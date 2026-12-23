@@ -6,7 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// pizarra-40: los mensajes entre las Pizarras y el widget de novedades.
+// pizarra-40: los mensajes (cómo van y vienen de la base) y sus avisos. Con quién se habla: ConversacionesTest; la pantalla: CharlaTest.
 class MensajesTest {
     private val docs = "projects/tiempos-71d42/databases/(default)/documents"
 
@@ -33,31 +33,16 @@ class MensajesTest {
         assertEquals(1, l.size); assertEquals("Flor", l[0].nombre); assertEquals("Redmi Note 13", l[0].dispositivo)
     }
 
-    @Test fun laFirma_diceQuienYDesdeQueTelefono() {
-        val m = Mensaje("a", "yo", "Mauro", "Redmi 13C", "x", "2026-10-18T16:00:00Z")
-        assertEquals("Yo", firmaMensaje(m, "yo", "Redmi 13C"))                 // mío, de este teléfono
-        assertEquals("Yo · Redmi 13C", firmaMensaje(m, "yo", "Redmi 15"))      // mío, de OTRO teléfono
-        assertEquals("Mauro · Redmi 13C", firmaMensaje(m, "flor", "Redmi Note"))
-    }
-
-    @Test fun avisa_loDelOtro_yLoMioDeOtroTelefono_nuncaLoDeEste() {
+    @Test fun avisa_loDelOtro_yLoQueMePaseDeOtroTelefono_nuncaLoDeEste() {
         val ahora = instante("2026-10-18T17:00:00Z")!!
         val l = listOf(
             Mensaje("a", "flor", "Flor", "Note", "hola", "2026-10-18T16:00:00Z"),
-            Mensaje("b", "yo", "Mauro", "Redmi 13C", "desde el 13C", "2026-10-18T16:10:00Z"),
+            Mensaje("b", "yo", "Mauro", "Redmi 13C", "desde el 13C", "2026-10-18T16:10:00Z", "yo|*"),
             Mensaje("c", "yo", "Mauro", "Redmi 15", "desde acá", "2026-10-18T16:20:00Z"),
+            Mensaje("e", "yo", "Mauro", "Redmi 13C", "a Flor, desde el otro", "2026-10-18T16:30:00Z", "flor|*"),
             Mensaje("d", "flor", "Flor", "Note", "viejo", "2026-10-15T16:00:00Z"))
         assertEquals(listOf("a", "b"), mensajesParaAvisar(l, "yo", "Redmi 15", emptySet(), ahora).map { it.id })
         assertEquals(listOf("b"), mensajesParaAvisar(l, "yo", "Redmi 15", setOf("a"), ahora).map { it.id })
-    }
-
-    @Test fun lasNovedades_juntanTodoPorFecha_yCasaVerdeSoloSiHayAlgo() {
-        val ms = listOf(Mensaje("a", "flor", "Flor", "Note", "hola", "2026-10-18T16:00:00Z"))
-        val av = listOf(Aviso("x", "casaverde", "pedido", "3 pedidos", "2026-10-18T15:00:00Z", false))
-        val n = armarNovedades(ms, av, 2, 1, "2026-10-18T17:00:00Z", "yo", "Redmi 15")
-        assertEquals(listOf("cv", "m:a", "a:x"), n.map { it.id })
-        assertTrue(n[0].texto.contains("2 búsquedas de Facebook que coinciden") && n[0].texto.contains("1 cambio de"))
-        assertEquals(2, armarNovedades(ms, av, 0, 0, "z", "yo", "Redmi 15").size)
     }
 
     // pizarra-58: cada toque lleva a algún lado claro.
@@ -73,15 +58,16 @@ class MensajesTest {
         assertEquals("https://casaverdecanas.com.br/interno/x", destinoDeAviso(av("casaverde", "pedido", "Mirá «https://casaverdecanas.com.br/interno/x»")))
     }
 
-    @Test fun lasNovedades_sabenAdóndeLlevan() {
-        val av = listOf(Aviso("x", "casaverde", "llegada", "Llega Ana", "2026-10-18T15:00:00Z", false))
-        val n = armarNovedades(emptyList(), av, 3, 0, "2026-10-18T17:00:00Z", "yo", "Redmi 15")
-        assertEquals(URL_PEDIDOS_CV, n.first { it.id == "cv" }.url)
-        assertEquals("x", n.first { it.id == "a:x" }.aviso); assertEquals(URL_RESERVAS_CV, n.first { it.id == "a:x" }.url)
-        assertEquals(URL_RESERVAS_CV, armarNovedades(emptyList(), emptyList(), 3, 1, "z", "yo", "R").first().url)
-        // el widget va a la pantalla que decide, no a la charla ni a la app
-        val codigo = java.io.File("src/main/java/com/maurogasta/pizarra/Mensajes.kt").readText()
-        assertTrue(codigo.contains("Intent(c, AbrirActivity::class.java)"))
+    // pizarra-94: un aviso por conversación, se contesta desde la barra y el toque abre SU conversación.
+    @Test fun elAviso_esUnoPorConversacion_ySeContestaAhiMismo() {
+        val m = java.io.File("src/main/java/com/maurogasta/pizarra/Mensajes.kt").readText()
+        assertTrue(m.contains("Builder(null, \"Responder\", responder)") && m.contains("CharlaActivity.abrir(c, clave)"))
+        assertTrue("lo que se está mirando no avisa", m.contains("if (clave == enPantalla) continue"))
+        val x = java.io.File("src/main/AndroidManifest.xml").readText()
+        assertTrue(Regex("\\.ResponderCharlaReceptor\"\\s+android:exported=\"false\"").containsMatchIn(x))
+        assertFalse("la ventana flotante de escribir se retiró", x.contains(".EscribirActivity") || x.contains(".HandyActivity"))
+        // el aviso y el renglón del widget van a la pantalla que decide
+        assertTrue(m.contains("Intent(c, AbrirActivity::class.java)"))
         val avisos = java.io.File("src/main/java/com/maurogasta/pizarra/Avisos.kt").readText()
         assertTrue(avisos.contains("Intent(c, AbrirActivity::class.java)")); assertFalse(avisos.contains("PendingIntent.getActivity(c, 20,"))
     }

@@ -146,7 +146,7 @@
         <receiver
             android:name=".MensajesWidget"
             android:exported="false"
-            android:label="Mensajes y novedades">
+            android:label="Mensajes">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -236,31 +236,23 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
-        <!-- pizarra-67: escribir un mensaje en la mitad de ARRIBA de la pantalla, lejos del teclado. -->
-        <activity
-            android:name=".EscribirActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:taskAffinity=""
-            android:windowSoftInputMode="stateAlwaysVisible|adjustNothing"
-            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
-
-        <!-- pizarra-62: el 🎙 del widget de mensajes: abre grabando. -->
-        <activity
-            android:name=".HandyActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
-
-        <!-- pizarra-40: la charla (escribir y leer los mensajes), y los toques del widget de mensajes. -->
+        <!-- pizarra-94: los mensajes, en pantalla entera (CharlaActivity.kt). Una sola: un aviso o el widget
+             la traen a la conversación que dicen. -->
         <activity
             android:name=".CharlaActivity"
             android:exported="false"
-            android:excludeFromRecents="true"
+            android:label="Mensajes de Timón"
+            android:launchMode="singleTask"
             android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" />
+            android:theme="@style/Mensajes" />
+
+        <!-- pizarra-94: «Responder» desde la barra de avisos. -->
+        <receiver
+            android:name=".ResponderCharlaReceptor"
+            android:exported="false" />
 
         <!-- pizarra-30: el ＋ del widget. Una ventanita encima del inicio. -->
         <activity
@@ -327,12 +319,6 @@
 
         <service
             android:name=".MensajesServicio"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
-
-        <!-- pizarra-61: las burbujas de una conversación en el widget de mensajes. -->
-        <service
-            android:name=".BurbujasServicio"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 

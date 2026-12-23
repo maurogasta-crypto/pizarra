@@ -142,6 +142,12 @@ class Nube(contexto: Context) {
             consultaMensajes(desde = desde).toString(), "application/json", token())))
     }
 
+    /** pizarra-94: las personas de la familia (uid → nombre), para poder escribirles aunque nunca hayan escrito. Una lectura por persona. */
+    fun personas(): Map<String, String> {
+        deTiempos()
+        return personasDeConsulta(JSONArray(pedir("https://firestore.googleapis.com/v1/$BASE_DOCS:runQuery", consultaPersonas().toString(), "application/json", token())))
+    }
+
     /**
      * pizarra-77: cuándo limpió la charla el gestor de Claude (`familia/charla.limpiadoEn`, lo escribe
      * `charla.mjs limpiar` de `datos`). Una lectura; «» si nunca o si no se pudo.
@@ -307,11 +313,11 @@ class Nube(contexto: Context) {
         return nombre
     }
 
-    fun mandarMensaje(texto: String, dispositivo: String, para: String = "") {
+    fun mandarMensaje(texto: String, dispositivo: String, para: String = "", id: String = idNuevo()) {
         if (Nube.sinRed) throw ErrorNube("Sin conexión (banco de pruebas).")
         val yo = deTiempos()
         if (texto.isBlank()) throw ErrorNube("El mensaje está vacío.")
-        commit(cuerpoMensaje(BASE_DOCS, idNuevo(), yo, miNombre(), dispositivo, texto, para))
+        commit(cuerpoMensaje(BASE_DOCS, id, yo, miNombre(), dispositivo, texto, para))
         avisarCambio("mensajes")
     }
 

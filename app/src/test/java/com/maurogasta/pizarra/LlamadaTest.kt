@@ -20,7 +20,8 @@ class LlamadaTest {
         assertFalse(suenaAca(l("flor|A15"), "flor", "Otro", ahora))                   // a otro teléfono de ella
         assertTrue(suenaAca(l("yo|Redmi 13C"), "yo", "Redmi 13C", ahora))             // de mi 15 a mi 13C
         assertFalse(suenaAca(l("yo|Redmi 13C"), "yo", "Redmi 15", ahora))             // no en el que llama
-        assertFalse(suenaAca(l("yo|*", de = "yo"), "yo", "Redmi 13C", ahora))         // «a mi persona» desde mí: no
+        assertTrue(suenaAca(l("yo|*", de = "yo"), "yo", "Redmi 13C", ahora))          // pizarra-94: a «Mis otros teléfonos»
+        assertFalse(suenaAca(l("yo|*", de = "yo"), "yo", "Redmi 15", ahora))          // no en el que llama
         assertFalse(suenaAca(l("flor|*", estado = "atendida"), "flor", "A15", ahora)) // ya la atendieron
         assertFalse(suenaAca(l("flor|*", creado = "2026-10-24T19:58:00Z"), "flor", "A15", ahora)) // pasaron los 45 s
     }

@@ -92,7 +92,7 @@ class PizarraWidget : AppWidgetProvider() {
                 v.setTextViewText(R.id.vacia,
                     if (Nube(contexto).conSesion) "Nada en la pizarra.\nTocá ✎ para elegir tareas."
                     else "Tocá ✎ y entrá con tu cuenta de Timón.")
-                v.setTextViewText(R.id.estado, "Timón · Pizarra · " + cache.estado)
+                v.setTextViewText(R.id.estado, "Timón · " + cache.estado)
                 // pizarra-24: las luces, con el color de cómo estaban la última vez.
                 val luces = Luces(contexto)
                 for ((i, par) in LUCES_WIDGET.withIndex()) {

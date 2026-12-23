@@ -1,3 +1,5 @@
+import java.time.Duration
+
 import java.util.Properties
 
 plugins {
@@ -25,7 +27,7 @@ android {
         // El número de corrida de GitHub: sube en cada tanda y nunca retrocede,
         // que es lo que Android exige para instalar ENCIMA de la anterior.
         versionCode = (project.findProperty("codigoVersion") as String?)?.toIntOrNull() ?: 1
-        versionName = "pizarra-93"
+        versionName = "pizarra-94"
         // pizarra-63: WebRTC trae su motor para cada procesador; los teléfonos
         // del ecosistema son ARM (64 y 32 bits). Así el APK pesa la mitad.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -58,6 +60,7 @@ android {
         // Robolectric baja su Android por su cuenta y el proxy de una sesión
         // lo frena (429): lo baja Gradle (abajo) y Robolectric lo usa sin red.
         unitTests.all {
+            it.timeout.set(Duration.ofMinutes(6))   // una prueba colgada falla; no traba la publicación (son unos 30 s)
             it.systemProperty("robolectric.offline", "true")
             it.systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
             it.dependsOn("copiarAndroidRobolectric")

@@ -67,13 +67,13 @@ class CompartirTest {
     }
 
     @Test fun losDestinos_cercaPrimero_yCercaSoloConArchivos() {
-        val cs = listOf(Conversacion("u2|*", "u2", "*", "Florencia", "2026-10-27"), Conversacion("u1|Redmi Note 9", "u1", "Redmi Note 9", "Yo", ""))
-        val d = destinosDeCompartir(cs, "u1", "Redmi Note 9", hayArchivos = true, conSesion = true)
+        val cs = listOf(Conversacion("u2|*", "Florencia"), Conversacion("u1|*", "Mis otros teléfonos"))
+        val d = destinosDeCompartir(cs, "Redmi Note 9", hayArchivos = true, conSesion = true)
         assertTrue(d[0].cerca); assertTrue(d[0].etiqueta.contains("cerca, sin datos"))
-        assertEquals(listOf("u2|*", "u1|Redmi Note 9", ""), d.drop(1).map { it.para })
-        assertTrue("un texto va por la charla", destinosDeCompartir(cs, "u1", "Redmi Note 9", hayArchivos = false, conSesion = true).none { it.cerca })
-        assertEquals("sin sesión, sólo cerca", 1, destinosDeCompartir(cs, "u1", "Redmi Note 9", hayArchivos = true, conSesion = false).size)
-        assertTrue(destinosDeCompartir(cs, "u1", null, hayArchivos = true, conSesion = false).isEmpty())
+        assertEquals(listOf("u2|*" to "Florencia", "u1|*" to "Mis otros teléfonos"), d.drop(1).map { it.para to it.etiqueta })
+        assertTrue("un texto va por la charla", destinosDeCompartir(cs, "Redmi Note 9", hayArchivos = false, conSesion = true).none { it.cerca })
+        assertEquals("sin sesión, sólo cerca", 1, destinosDeCompartir(cs, "Redmi Note 9", hayArchivos = true, conSesion = false).size)
+        assertTrue(destinosDeCompartir(cs, null, hayArchivos = true, conSesion = false).isEmpty())
     }
 
     @Test fun elResumen() {

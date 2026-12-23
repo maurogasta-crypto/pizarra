@@ -85,23 +85,15 @@ class HandyCercaTest {
         repeat(20) { assertTrue(Regex("[A-HJ-NP-Z2-9]{10}").matches(codigoNuevo())) }
     }
 
-    @Test fun cadaTelefono_tieneSuColor_yUnNombreQueSePuedeUsar() {
-        val conocidos = listOf("Redmi 15", "Note 9", "Galaxy A15", "Redmi 13C")
-        val colores = conocidos.map { colorDeTelefono(it, conocidos) }
-        assertEquals("cuatro teléfonos, cuatro colores", 4, colores.toSet().size)
-        assertEquals("el mismo color mire desde donde mire", colorDeTelefono("Note 9", conocidos), colorDeTelefono("Note 9", conocidos.reversed()))
+    @Test fun cadaTelefono_tieneUnNombreQueSePuedeUsar() {
         assertEquals("Note 9 · Hilux", aliasValido("  Note 9 · Hilux "))
         assertEquals("a b", aliasValido("a|b"))
         assertNull(aliasValido("x")); assertNull(aliasValido("x".repeat(41)))
     }
 
-    @Test fun laCharla_tieneElHandyAparte_yDiceEnQueTelefonoEstas() {
-        val src = java.io.File("src/main/java/com/maurogasta/pizarra/Mensajes.kt").readText().substringAfter("class CharlaActivity").substringBefore("class EscribirActivity")
-        assertTrue(src.contains("handy = botonPulsador()"))
-        assertTrue(src.contains("LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(64))"))
-        for (t in listOf("tecla(\"🎙\", \"Audio\"", "tecla(\"📎\", \"Foto o archivo\"", "tecla(\"📞\", \"Llamar\"", "tecla(\"✎\", \"Escribir\""))
-            assertTrue("falta $t", src.contains(t))
-        assertTrue(src.contains("\"📱 Estás en: \$tel  ✎\""))
+    @Test fun elHandy_seAbreDesdeLaConversacion_yEligeElCamino() {
+        val src = java.io.File("src/main/java/com/maurogasta/pizarra/Radio.kt").readText().substringAfter("class RadioActivity").substringBefore("class EnVivoActivity")
         assertTrue(src.contains("Pulsador.apretar(") && src.contains("Pulsador.soltar("))
+        assertTrue(java.io.File("src/main/java/com/maurogasta/pizarra/CharlaActivity.kt").readText().contains("\"Hablar con el handy\""))
     }
 }

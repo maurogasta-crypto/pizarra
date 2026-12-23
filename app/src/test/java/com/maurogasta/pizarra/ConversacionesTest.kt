@@ -1,88 +1,134 @@
 package com.maurogasta.pizarra
 
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
 
-// pizarra-61/62/76: las conversaciones (desde pizarra-76, de aparato a aparato) y las pestañas del widget.
+// pizarra-94 (23-dic-2026, Mauro: «es muy complicado entender lo que sucede y cómo se manda un mensaje»): se
+// habla con PERSONAS, y lo que es para otro no se muestra. Antes (pizarra-76), una pestaña por aparato.
 class ConversacionesTest {
     private val docs = "projects/tiempos-71d42/databases/(default)/documents"
-    private fun m(id: String, de: String, nombre: String, tel: String, para: String, t: String) =
-        Mensaje(id, de, nombre, tel, "texto $id", "2026-10-24T12:$t:00Z", para)
+    private val gente = mapOf("yo" to "Mauro", "flor" to "Florencia")
+    private fun m(id: String, de: String, nombre: String, tel: String, para: String, t: String, texto: String = "texto $id") =
+        Mensaje(id, de, nombre, tel, texto, "2026-12-24T12:$t:00Z", para)
 
-    // Mauro tiene el 15 y el 13C; Florencia, el Note.
+    // Mauro tiene el 15 y el 13C; Florencia, el A15. Lo viejo iba a un aparato; lo de ahora, a la persona.
     private val ms = listOf(
-        m("1", "flor", "Flor", "Note", "", "00"),                         // a todos
-        m("2", "flor", "Flor", "Note", "yo|Redmi 15", "01"),              // a mi 15
-        m("3", "yo", "Mauro", "Redmi 13C", "flor|Note", "02"),            // del 13C a Flor
-        m("4", "yo", "Mauro", "Redmi 15", "flor|Note", "03"),             // del 15 a Flor
-        m("5", "yo", "Mauro", "Redmi 13C", "yo|Redmi 15", "04"),          // del 13C a mi 15
-        m("6", "yo", "Mauro", "Redmi 15", "yo|Redmi 13C", "05"),          // del 15 a mi 13C
+        m("1", "flor", "Florencia", "A15", "", "00"),                 // a todos (y lo que se escribe desde el sitio)
+        m("2", "flor", "Florencia", "A15", "yo|15", "01"),            // a un teléfono de Mauro
+        m("3", "yo", "Mauro", "13C", "flor|A15", "02"),               // del 13C a Florencia
+        m("4", "yo", "Mauro", "15", "flor|*", "03"),                  // del 15 a Florencia
+        m("5", "yo", "Mauro", "13C", "yo|15", "04"),                  // de un teléfono suyo a otro
+        m("6", "agente", "Claude", APARATO_CLAUDE, "yo|15", "05"),    // Claude, al 15 de Mauro
+        m("7", "yo", "Mauro", APARATO_WEB, "", "06"),                 // desde el sitio, a todos
     ).sortedByDescending { it.creado }
+    private fun de(clave: String, yo: String) = ms.filter { esDeConversacion(it, clave, yo) }.map { it.id }.sorted()
 
-    // pizarra-76 (Mauro: «priorizar el dispositivo… relacionar un dispositivo con otro»): una conversación es
-    // entre DOS APARATOS. El Note de Flor, visto desde mi 15, es sólo lo que se mandaron esos dos.
-    @Test fun conElNoteDeFlorencia_esSoloEntreEseAparatoYEste() {
-        val desde15 = conversaciones(ms, "yo", "Redmi 15")
-        val note = desde15.first { it.clave == "flor|Note" }
-        assertEquals(listOf("2", "4"), ms.filter { enConversacion(it, note, "yo", "Redmi 15") }.map { it.id }.sorted())
-        val note13 = conversaciones(ms, "yo", "Redmi 13C").first { it.clave == "flor|Note" }
-        assertEquals("lo de mi 15 con el Note no es del 13C", listOf("3"), ms.filter { enConversacion(it, note13, "yo", "Redmi 13C") }.map { it.id })
+    @Test fun florencia_veDosCosas_yNadaDeLoQueEsParaMauro() {
+        val cs = conversaciones(ms, "flor", "A15", gente)
+        assertEquals("la captura del 23-dic: tenía cuatro pestañas y mensajes de Claude a otro", listOf("Mauro"), cs.map { it.nombre })
+        assertEquals(listOf("1", "2", "3", "4", "7"), de("yo|*", "flor"))
+        assertNull("Claude a Mauro no es de ella", claveDeMensaje(ms.first { it.id == "6" }, "flor"))
+        assertNull("ni lo que Mauro se pasa entre los suyos", claveDeMensaje(ms.first { it.id == "5" }, "flor"))
     }
 
-    @Test fun cadaAparatoEsUnaPestana_yEsteNo() {
-        val cs = conversaciones(ms, "yo", "Redmi 15")
-        assertEquals(setOf("flor|Note", "yo|Redmi 13C"), cs.map { it.clave }.toSet())
-        val trece = cs.first { it.clave == "yo|Redmi 13C" }
-        assertEquals(listOf("5", "6"), ms.filter { enConversacion(it, trece, "yo", "Redmi 15") }.map { it.id }.sorted())
-        assertEquals("📱 Redmi 13C", etiquetaConversacion(trece, cs, "yo"))
-        assertEquals("el aparato primero, la persona al lado", "📱 Note · Flor", etiquetaConversacion(cs.first { it.clave == "flor|Note" }, cs, "yo"))
+    @Test fun mauro_tieneAFlorenciaUnaSolaVez_seaDelTelefonoQueSea() {
+        val cs = conversaciones(ms, "yo", "15", gente)
+        assertEquals(listOf("flor|*", "agente|Claude", "yo|*"), conversaciones(ms, "yo", "15", gente) { Long.MAX_VALUE }.map { it.clave })
+        assertEquals(setOf("Florencia", "Claude", "Mis otros teléfonos"), cs.map { it.nombre }.toSet())
+        assertEquals(listOf("1", "2", "3", "4", "7"), de("flor|*", "yo"))
+        assertEquals(listOf("5"), de("yo|*", "yo")); assertEquals(listOf("6"), de("agente|Claude", "yo"))
+        // desde el 13C es lo mismo: la conversación es con la persona, no con el aparato
+        assertEquals(cs.map { it.clave }.toSet(), conversaciones(ms, "yo", "13C", gente).map { it.clave }.toSet())
     }
 
-    @Test fun desdeElNoteDeFlorencia_cadaTelefonoDeMauroEsSuPestana() {
-        val cs = conversaciones(ms, "flor", "Note")
-        assertEquals(setOf("yo|Redmi 15", "yo|Redmi 13C"), cs.map { it.clave }.toSet())
-        assertEquals(listOf("2", "4"), ms.filter { enConversacion(it, cs.first { it.clave == "yo|Redmi 15" }, "flor", "Note") }.map { it.id }.sorted())
-        assertEquals(listOf("3"), ms.filter { enConversacion(it, cs.first { it.clave == "yo|Redmi 13C" }, "flor", "Note") }.map { it.id })
+    @Test fun seLePuedeEscribirAQuienNuncaEscribio() {
+        val cs = conversaciones(emptyList(), "yo", "15", gente)
+        assertEquals(listOf("flor|*"), cs.map { it.clave })
+        assertEquals("Todavía no se escribieron", resumenDeConversacion(cs[0], "yo", "15"))
+        assertTrue("sin sesión, nadie", conversaciones(ms, "", "15", gente).isEmpty())
     }
 
-    @Test fun loViejoALaPersona_quedaConElAparatoQueLoMando() {
-        val viejo = Mensaje("v", "yo", "Mauro", "Redmi 15", "hola", "2026-10-24T12:30:00Z", "flor|*")
-        val cs = conversaciones(ms + viejo, "flor", "Note")
-        assertFalse("«a la persona» no es una pestaña", cs.any { it.clave.endsWith("|*") })
-        assertTrue(enConversacion(viejo, cs.first { it.clave == "yo|Redmi 15" }, "flor", "Note"))
-        assertFalse(enConversacion(viejo, cs.first { it.clave == "yo|Redmi 13C" }, "flor", "Note"))
+    @Test fun unaClaveDeAntes_abreLaPersona() {
+        assertEquals("flor|*", claveAlDia("flor|A15")); assertEquals("flor|*", claveAlDia("flor|*"))
+        assertEquals("agente|Claude", claveAlDia("agente|Claude")); assertEquals("", claveAlDia(""))
     }
 
-    @Test fun loQueLeEscriboALaPersona_leLlegaATodosSusTelefonos() {
-        val a = Mensaje("x", "yo", "Mauro", "Redmi 15", "hola", "2026-10-24T12:30:00Z", "flor|*")
-        assertTrue(esParaMi(a, "flor", "Note")); assertTrue(esParaMi(a, "flor", "Otro"))
-        assertFalse(esParaMi(a, "yo", "Redmi 13C"))
-        assertEquals("Yo · Redmi 15 → Flor", firmaMensaje(a, "yo", "Redmi 13C", mapOf("flor" to "Flor")))
-        assertEquals("Mauro · Redmi 15", firmaMensaje(a, "flor", "Note"))
+    @Test fun esParaMi_loDelOtro_yLoQueMePaseAMisTelefonos() {
+        fun x(id: String) = ms.first { it.id == id }
+        assertTrue(esParaMi(x("1"), "yo", "13C")); assertTrue("a un teléfono mío, me sirve en todos", esParaMi(x("2"), "yo", "13C"))
+        assertFalse(esParaMi(x("3"), "yo", "15")); assertTrue(esParaMi(x("3"), "flor", "A15"))
+        assertTrue(esParaMi(x("5"), "yo", "15")); assertFalse(esParaMi(x("5"), "yo", "Note9"))
+        assertTrue(esParaMi(x("6"), "yo", "15")); assertFalse("Claude eligió el 15", esParaMi(x("6"), "yo", "13C"))
+        assertFalse("lo que escribí en el sitio no me avisa a mí", esParaMi(x("7"), "yo", "15")); assertTrue(esParaMi(x("7"), "flor", "A15"))
+        val a = m("8", "yo", "Mauro", "15", "yo|*", "10")
+        assertTrue("a mis otros teléfonos", esParaMi(a, "yo", "13C")); assertFalse("a éste no", esParaMi(a, "yo", "15")); assertFalse(esParaMi(a, "flor", "A15"))
     }
 
-    @Test fun seAvisaSoloLoQueEsParaMi() {
-        assertTrue(esParaMi(ms.first { it.id == "1" }, "yo", "Redmi 13C"))      // a todos
-        assertTrue(esParaMi(ms.first { it.id == "2" }, "yo", "Redmi 13C"))      // Flor a mi otro teléfono: también es para mí
-        assertTrue(esParaMi(ms.first { it.id == "6" }, "yo", "Redmi 13C"))      // mi 15 a este
-        assertFalse(esParaMi(ms.first { it.id == "5" }, "yo", "Redmi 13C"))     // este a mi 15
-        assertFalse(esParaMi(ms.first { it.id == "3" }, "flor2", "Otro"))
-        val nuevos = mensajesParaAvisar(ms, "yo", "Redmi 13C", emptySet(), instante("2026-10-24T13:00:00Z")!!)
-        assertEquals(listOf("1", "2", "6"), nuevos.map { it.id }.sorted())
+    @Test fun sinLeer_seBorraAlVer_oAlContestarDesdeCualquierTelefono() {
+        val l = listOf(m("a", "flor", "Florencia", "A15", "yo|*", "10"), m("b", "flor", "Florencia", "A15", "yo|*", "20"))
+        assertEquals(2, cuantosSinLeer(l, "flor|*", "yo", "15", 0L))
+        assertEquals(1, cuantosSinLeer(l, "flor|*", "yo", "15", instante("2026-12-24T12:15:00Z")!!))
+        assertEquals("contestó desde el 13C", 0, cuantosSinLeer(l + m("c", "yo", "Mauro", "13C", "flor|*", "30"), "flor|*", "yo", "15", 0L))
+        assertEquals("lo que es para otro teléfono no cuenta", 0, cuantosSinLeer(ms, "agente|Claude", "yo", "13C", 0L))
+        val cs = conversaciones(ms + m("z", "agente", "Claude", APARATO_CLAUDE, "yo|*", "40"), "yo", "15", gente) { if (it == "flor|*") Long.MAX_VALUE else 0L }
+        assertEquals("lo que falta leer va primero", "Claude", cs[0].nombre)
     }
 
-    @Test fun lasPestanasDelWidget_sonTresYLaElegidaSiempreEsta() {
-        val cs = (1..5).map { Conversacion("u$it|t", "u$it", "t", "P$it", "2026-10-24T12:0$it:00Z") }.sortedByDescending { it.ultima }
-        assertEquals(listOf("u5|t", "u4|t", "u3|t"), pestanasDelWidget(cs, "").map { it.clave })
-        assertEquals(listOf("u5|t", "u4|t", "u1|t"), pestanasDelWidget(cs, "u1|t").map { it.clave })
+    @Test fun deQueLadoVa_yCuandoSeDiceElTelefono() {
+        fun x(id: String) = ms.first { it.id == id }
+        assertTrue("lo mío, a la derecha, salga de donde salga", esMia(x("3"), "flor|*", "yo", "15"))
+        assertFalse(esMia(x("5"), "yo|*", "yo", "15")); assertTrue(esMia(x("5"), "yo|*", "yo", "13C"))
+        assertEquals("con otra persona no se dice", "", desdeQueTelefono(x("1"), "flor|*", "yo", "15"))
+        assertEquals("aunque use dos", "", desdeQueTelefono(x("3"), "yo|*", "flor", "A15"))
+        assertEquals("entre los míos siempre", "13C", desdeQueTelefono(x("5"), "yo|*", "yo", "15"))
+    }
+
+    @Test fun loQueDiceCadaRenglon() {
+        val voz = m("v", "flor", "Florencia", "A15", "yo|*", "10", "🎙 Mensaje de voz (0:07)").copy(audio = "a", dur = 7)
+        assertEquals("Mensaje de voz · 0:07", resumenDeMensaje(voz))
+        assertEquals("Foto", resumenDeMensaje(voz.copy(audio = "", archivo = "x", texto = "📷 Foto (20 KB)")))
+        assertEquals("Archivo: lista.pdf", resumenDeMensaje(voz.copy(audio = "", archivo = "x", nombreArchivo = "lista.pdf", texto = "📎 lista.pdf (2 KB)")))
+        val c = Conversacion("flor|*", "Florencia", m("q", "yo", "Mauro", "13C", "flor|*", "10", "ya\nvoy"))
+        assertEquals("Vos: ya voy", resumenDeConversacion(c, "yo", "15"))
+    }
+
+    @Test fun cuando_enPalabras() {
+        val z = ZoneId.of("America/Sao_Paulo"); val hoy = LocalDate.of(2026, 12, 23)
+        assertEquals("14:34", cuandoCorto("2026-12-23T17:34:22.123456Z", hoy, z)); assertEquals("ayer", cuandoCorto("2026-12-22T17:34:00Z", hoy, z))
+        assertEquals("lunes", cuandoCorto("2026-12-21T17:34:00Z", hoy, z)); assertEquals("23/11", cuandoCorto("2026-11-23T17:34:00Z", hoy, z))
+        assertEquals("Hoy", diaDeCharla("2026-12-23T17:34:00Z", hoy, z)); assertEquals("Lunes 21 de diciembre", diaDeCharla("2026-12-21T17:34:00Z", hoy, z))
+        assertEquals("", cuandoCorto("cualquiera", hoy, z))
+    }
+
+    @Test fun elWidget_lasPersonasPrimero_yLosAvisosAparte() {
+        val ahora = instante("2026-12-23T18:00:00Z")!!
+        val av = listOf(Aviso("1", "tiempos", "novedades", "nuevo", "2026-12-22T10:00:00Z", false),
+            Aviso("2", "tiempos", "novedades", "el del 23-nov que seguía ahí", "2026-11-23T10:00:00Z", false),
+            Aviso("3", "tiempos", "novedades", "ya leído", "2026-12-22T10:00:00Z", true),
+            Aviso("4", "tiempos", "novedades", "para el 15", "2026-12-22T10:00:00Z", false, "yo|15"))
+        assertEquals(listOf("1"), avisosVivos(av, "yo|13C", emptyMap(), ahora).map { it.id })
+        assertEquals(listOf("1", "4"), avisosVivos(av, "yo|Redmi", mapOf("yo|15" to "Redmi"), ahora).map { it.id })
+        val r = renglonesDelWidget(conversaciones(ms, "flor", "A15", gente), avisosVivos(av, "x", emptyMap(), ahora), "flor", "A15", LocalDate.of(2026, 12, 24))
+        assertEquals(listOf("charla", "titulo", "aviso"), r.map { it.tipo })
+        assertEquals("yo|*", r[0].clave); assertEquals("Un aviso sin leer", r[1].titulo); assertEquals("1", r[2].aviso)
+        assertEquals("sin avisos no hay título", listOf("charla"), renglonesDelWidget(conversaciones(ms, "flor", "A15", gente), emptyList(), "flor", "A15", LocalDate.of(2026, 12, 24)).map { it.tipo })
+    }
+
+    @Test fun lasPersonas_salenDeMiembros() {
+        val r = JSONArray("""[{"document":{"name":"x/miembros/flor","fields":{"nombre":{"stringValue":"Florencia"},"email":{"stringValue":"no@se.usa"}}}},{"document":{"name":"x/miembros/z","fields":{}}},{"readTime":"x"}]""")
+        assertEquals(mapOf("flor" to "Florencia"), personasDeConsulta(r))
     }
 
     @Test fun elMensajeConPara_llevaElCampo_ySinParaNo() {
-        val con = cuerpoMensaje(docs, "m1", "yo", "Mauro", "Redmi 15", "hola", "flor|Note").getJSONArray("writes").getJSONObject(0)
+        val con = cuerpoMensaje(docs, "m1", "yo", "Mauro", "Redmi 15", "hola", "flor|*").getJSONArray("writes").getJSONObject(0)
             .getJSONObject("update").getJSONObject("fields")
-        assertEquals("flor|Note", con.getJSONObject("para").getString("stringValue"))
+        assertEquals("flor|*", con.getJSONObject("para").getString("stringValue"))
         val sin = cuerpoMensaje(docs, "m1", "yo", "Mauro", "Redmi 15", "hola").getJSONArray("writes").getJSONObject(0)
             .getJSONObject("update").getJSONObject("fields")
         assertFalse(sin.has("para"))
@@ -90,28 +136,5 @@ class ConversacionesTest {
         if (!r.exists()) return
         val bloque = r.readText().substringAfter("match /mensajes/{id}").substringBefore("\n    }")
         assertTrue("la regla v17 no nombra «para»", bloque.contains("'para'"))
-    }
-
-    @Test fun laFirma_diceAQuienVa() {
-        assertEquals("Flor · Note → este teléfono", firmaMensaje(ms.first { it.id == "2" }, "yo", "Redmi 15"))
-        assertEquals("Flor · Note → Redmi 15", firmaMensaje(ms.first { it.id == "2" }, "yo", "Redmi 13C"))
-    }
-
-    @Test fun laCharlaSeAcomodaAlTeclado_yLosBotonesNoSeDeforman() {
-        // pizarra-65 (Mauro: «cuando aparece el teclado no se reajusta… el botón de mandar quedó deformado»).
-        val src = java.io.File("src/main/java/com/maurogasta/pizarra/Mensajes.kt").readText().substringAfter("class CharlaActivity").substringBefore("private fun pintar()")
-        assertTrue("la lista toma lo que sobra", src.contains("caja.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))"))
-        assertTrue("la ventana tiene alto fijo", !src.contains("WindowManager.LayoutParams.WRAP_CONTENT)"))
-        assertTrue(src.contains("SOFT_INPUT_ADJUST_RESIZE"))
-        // pizarra-66: desde Android 15 adjustResize no alcanza; el teclado se mide y se corre el contenido.
-        assertTrue(src.contains("setOnApplyWindowInsetsListener") && java.io.File("src/main/java/com/maurogasta/pizarra/Mensajes.kt").readText().contains("WindowInsets.Type.ime()"))
-        // pizarra-75: los botones de abajo, de alto fijo y del mismo ancho (peso 1): no se deforman.
-        assertTrue("botones de alto fijo y mismo ancho", src.contains("LinearLayout.LayoutParams(0, dp(58), 1f)"))
-        assertTrue(!src.contains("text = \"Mandar\"") && !src.contains("text = \"Cerrar\""))
-        // pizarra-67: en la charla no se escribe: se toca y se abre la ventana de ARRIBA, lejos del teclado.
-        assertTrue(src.contains("setOnClickListener { escribir() }"))
-        val e = java.io.File("src/main/java/com/maurogasta/pizarra/Mensajes.kt").readText().substringAfter("class EscribirActivity").substringBefore("\n}\n")
-        assertTrue(e.contains("window.setGravity(Gravity.TOP)") && e.contains("SOFT_INPUT_ADJUST_NOTHING"))
-        assertTrue(java.io.File("src/main/AndroidManifest.xml").readText().contains(".EscribirActivity"))
     }
 }

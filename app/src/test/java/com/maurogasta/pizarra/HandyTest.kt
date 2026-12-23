@@ -69,9 +69,10 @@ class HandyTest {
     @Test fun elMicrofonoSePideYElHandyEstaRegistrado() {
         val m = java.io.File("src/main/AndroidManifest.xml").readText()
         assertTrue(m.contains("android.permission.RECORD_AUDIO"))
-        assertTrue(m.contains(".HandyActivity"))
+        assertTrue(m.contains(".RadioActivity"))
         assertEquals("1:05", duracionTexto(65))
         // Quien escribe o graba sabe, antes, que Claude lo lee y lo escucha.
-        for (f in listOf("Mensajes.kt", "Handy.kt")) assertTrue(java.io.File("src/main/java/com/maurogasta/pizarra/$f").readText().contains("AVISO_CLAUDE_LEE"))
+        assertEquals("en la lista, sobre el campo y en los ajustes", 3, Regex("texto\\(AVISO_CLAUDE_LEE").findAll(java.io.File("src/main/java/com/maurogasta/pizarra/CharlaActivity.kt").readText()).count())
+        assertTrue(AVISO_CLAUDE_LEE.contains("lee y escucha"))
     }
 }

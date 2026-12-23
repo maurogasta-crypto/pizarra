@@ -14,7 +14,6 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -100,14 +99,13 @@ data class Destino(val etiqueta: String, val cerca: Boolean, val para: String)
 
 /**
  * Los destinos, en orden: el teléfono conectado cerca primero (si hay), después cada conversación de la
- * charla y «Todos». Cerca sólo sirve para archivos: un texto va siempre por la charla.
+ * charla (pizarra-94: una por persona). Cerca sólo sirve para archivos: un texto va siempre por la charla.
  */
-fun destinosDeCompartir(cs: List<Conversacion>, yo: String, cercano: String?, hayArchivos: Boolean, conSesion: Boolean): List<Destino> {
+fun destinosDeCompartir(cs: List<Conversacion>, cercano: String?, hayArchivos: Boolean, conSesion: Boolean): List<Destino> {
     val l = mutableListOf<Destino>()
     if (cercano != null && hayArchivos) l.add(Destino("📡 $cercano · cerca, sin datos", true, ""))
     if (conSesion) {
-        cs.forEach { l.add(Destino(etiquetaConversacion(it, cs, yo) + " · por internet", false, it.clave)) }
-        l.add(Destino("👥 Todos · por internet", false, ""))
+        cs.forEach { l.add(Destino(it.nombre, false, it.clave)) }
     }
     return l
 }
@@ -307,9 +305,8 @@ class EnviarActivity : Activity() {
         lista.removeAllViews()
         val n = Nube(this)
         val conSesion = n.conSesion && n.esTiempos
-        val yo = n.uid.orEmpty()
-        val cs = if (conSesion) conversaciones(with(Charla) { mensajesGuardados }, yo, nombreDelTelefono(this)) else emptyList()
-        val destinos = destinosDeCompartir(cs, yo, EnlaceServicio.cercano(), uris.isNotEmpty(), conSesion)
+        val cs = if (conSesion) Charla.charlas(this) else emptyList()
+        val destinos = destinosDeCompartir(cs, EnlaceServicio.cercano(), uris.isNotEmpty(), conSesion)
         if (destinos.isEmpty()) {
             dice.text = if (!EnlaceAjustes.prendido(this)) "Para mandar sin internet prendé el enlace cerca; para mandar lejos, entrá con tu cuenta de Timón."
                 else "No hay ningún teléfono con Timón cerca todavía (buscando…), y para mandar lejos hace falta entrar con la cuenta de Timón."
@@ -350,7 +347,7 @@ class EnviarActivity : Activity() {
             } catch (e: Throwable) { e.message ?: e.javaClass.simpleName }
             runOnUiThread {
                 mandando = false
-                if (error == null) { dice.text = if (d.cerca) "✔ Mandado. Esperando que la otra diga que llegó…" else "✔ Mandado por la charla."; esperarYCerrar(d.cerca) }
+                if (error == null) { dice.text = if (d.cerca) "✔ Mandado. Esperando que la otra diga que llegó…" else "✔ Mandado."; esperarYCerrar(d.cerca) }
                 else { dice.text = "No salió: $error"; pintarDestinos() }
             }
         }

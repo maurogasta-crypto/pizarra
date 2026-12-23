@@ -57,8 +57,8 @@ fun partesDe(que: String?): Set<String> = when (que) {
     "tareas" -> setOf("tareas", "agenda", "hoy")          // pizarra-84: Timón despierta por hoy/ con «tareas»
     "agenda" -> setOf("agenda")
     "alertas" -> setOf("alarmas", "agenda")
-    "avisos", "plata" -> setOf("alarmas", "mensajes")     // los avisos de Claude viven en el buzón (Alarmas) y en las novedades
-    "reservas", "pedidos" -> setOf("mensajes")            // lo de Casa Verde se cuenta en las novedades
+    "avisos", "plata" -> setOf("alarmas", "mensajes")     // los avisos de Claude viven en el buzón (Alarmas); el widget Mensajes los muestra
+    "reservas", "pedidos" -> emptySet()                   // pizarra-94: lo de Casa Verde llega por «Hoy», que arma Timón (y despierta con «tareas»)
     "todo" -> setOf("enlace", "mensajes")                 // lo usa el enlace lejos (pizarra-71)
     else -> PARTES.toSet()
 }

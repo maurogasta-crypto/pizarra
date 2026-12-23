@@ -40,9 +40,8 @@ class AppsTest {
         fun m(para: String) = Mensaje("1", "agente", "Claude", APARATO_CLAUDE, "hola", "2026-12-23T11:00:00Z", para)
         assertTrue(esParaMi(m("yo|15"), "yo", "15")); assertFalse(esParaMi(m("yo|15"), "yo", "13c"))
         assertTrue(esParaMi(m("yo|*"), "yo", "13c")); assertFalse(esParaMi(m("yo|*"), "flor", "A15"))
-        assertEquals("Claude → este teléfono", firmaMensaje(m("yo|15"), "yo", "15"))
         val c = conversaciones(listOf(m("yo|15")), "yo", "15").single()
-        assertEquals("🤖 Claude", etiquetaConversacion(c, listOf(c), "yo"))
+        assertEquals("Claude", c.nombre)
         assertEquals("y contestarle lleva a él", "agente|Claude", c.clave)
     }
 }
