@@ -14,12 +14,12 @@ import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AppsWidget.kt — «Mis apps»: todas las del ecosistema en un solo widget. Sello: pizarra-92
+// AppsWidget.kt — «Mis apps»: todas las del ecosistema en un solo widget. Sello: pizarra-93
 //
 // Mauro, 23-dic-2026: «Quiero generar un widget que pueda unir todas las apps
 // del ecosistema». Una grilla: el ícono abre la app; el numerito son los avisos
 // de Claude sin leer de ese sitio. La que no está en este teléfono queda al
-// final, apagada, y su toque lleva a la página para bajarla.
+// final, apagada, y su toque ofrece instalarla ahí mismo (Bajar.kt, pizarra-93).
 //
 // No pide nada a la red: la lista está acá y los avisos son los que Timón ya
 // trajo. Si una app cambia de paquete o entra una nueva, cambia acá, en
@@ -28,20 +28,23 @@ import android.widget.RemoteViewsService
 
 const val URL_APPS = URL_PANEL + "apps.html"
 
-/** `id` es el de apps.html; `sitio`, el de los avisos (vacío: no tiene). */
-data class AppEco(val id: String, val nombre: String, val emoji: String, val paquete: String, val sitio: String = "")
+/** `id`, `repo` y `apk` son los de apps.html; `sitio`, el de los avisos (vacío: no tiene). */
+data class AppEco(val id: String, val nombre: String, val emoji: String, val paquete: String, val repo: String, val apk: String, val sitio: String = "") {
+    /** El link de descarga: el mismo que da apps.html, siempre la última versión y sin cuenta. */
+    val enlace get() = "https://github.com/maurogasta-crypto/$repo/releases/download/ultimo/$apk"
+}
 
 val APPS_ECO = listOf(
-    AppEco("timon", "Timón", "🧭", "com.maurogasta.pizarra", "tiempos"),
-    AppEco("casaverde", "Casa Verde", "🏡", "com.maurogasta.casaverde", "casaverde"),
-    AppEco("casayourte", "CasaYourte", "⛺", "com.maurogasta.casayourte", "casayourte"),
-    AppEco("casapuntos", "Puntos", "⭐", "com.maurogasta.casapuntos", "casapuntos"),
-    AppEco("remate", "remate", "🔨", "com.maurogasta.remate", "remate"),
-    AppEco("panel", "El panel", "🗂", "com.maurogasta.panel", "panel"),
-    AppEco("hilux", "Hilux", "🚙", "uy.gasta.sitd_hilux", "hilux"),
-    AppEco("bandomaps-alumno", "BandoMaps", "🎹", "com.maurogasta.bandomaps.alumno"),
-    AppEco("bandomaps-docente", "Profesor", "🎼", "com.maurogasta.bandomaps.docente", "harmonia"),
-    AppEco("gestos", "Theremin", "👋", "com.maurogasta.gestos"),
+    AppEco("timon", "Timón", "🧭", "com.maurogasta.pizarra", "pizarra", "Timon.apk", "tiempos"),
+    AppEco("casaverde", "Casa Verde", "🏡", "com.maurogasta.casaverde", "casaverde-apk", "CasaVerde.apk", "casaverde"),
+    AppEco("casayourte", "CasaYourte", "⛺", "com.maurogasta.casayourte", "casayourte-apk", "CasaYourte.apk", "casayourte"),
+    AppEco("casapuntos", "Puntos", "⭐", "com.maurogasta.casapuntos", "casapuntos", "CasaDePuntos.apk", "casapuntos"),
+    AppEco("remate", "remate", "🔨", "com.maurogasta.remate", "remate-apk", "RemateTaller.apk", "remate"),
+    AppEco("panel", "El panel", "🗂", "com.maurogasta.panel", "panel-apk", "Panel.apk", "panel"),
+    AppEco("hilux", "Hilux", "🚙", "uy.gasta.sitd_hilux", "sitd-hilux", "sitd-hilux.apk", "hilux"),
+    AppEco("bandomaps-alumno", "BandoMaps", "🎹", "com.maurogasta.bandomaps.alumno", "bandomaps-alumno-apk", "BandoMaps.apk"),
+    AppEco("bandomaps-docente", "Profesor", "🎼", "com.maurogasta.bandomaps.docente", "bandomaps-docente-apk", "BandoMapsProfesor.apk", "harmonia"),
+    AppEco("gestos", "Theremin", "👋", "com.maurogasta.gestos", "gestos", "gestos.apk"),
 )
 
 data class CeldaApp(val app: AppEco, val instalada: Boolean, val sinLeer: Int)
@@ -54,13 +57,13 @@ fun celdasDeApps(instaladas: Set<String>, avisos: List<Aviso>, ahora: Long): Lis
 
 fun estadoDeApps(avisos: Int): String = when (avisos) { 0 -> "sin avisos nuevos"; else -> "🔔 $avisos sin leer" }
 
-/** Qué abre el toque: Timón adentro, la app si está, y si no la página para bajarla. */
+/** Qué abre el toque: Timón adentro, la app si está, y si no la pantallita que la instala o da el link. */
 fun intentDeAppEco(c: Context, id: String): Intent {
     val a = APPS_ECO.firstOrNull { it.id == id }
     val i = when {
         a == null -> null
         a.paquete == c.packageName -> Intent(c, TiemposActivity::class.java)
-        else -> c.packageManager.getLaunchIntentForPackage(a.paquete)
+        else -> c.packageManager.getLaunchIntentForPackage(a.paquete) ?: Intent(c, BajarActivity::class.java).putExtra("app", a.id)
     } ?: Intent(Intent.ACTION_VIEW, Uri.parse(URL_APPS))
     return i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }

@@ -88,38 +88,55 @@ object Actualizar {
         } catch (e: Throwable) { Bitacora.anotar(c, "actualizar: no se pudo avisar (${e.javaClass.simpleName})") }
     }
 
-    /** Baja la APK nueva y le pide a Android que la instale encima. `decir` cuenta qué pasa. */
-    fun instalar(a: Activity, decir: (String) -> Unit) {
+    /** Baja la APK nueva de Timón y le pide a Android que la instale encima. `decir` cuenta qué pasa. */
+    fun instalar(a: Activity, decir: (String) -> Unit) = instalar(a, APK_ULTIMA, "la versión nueva", decir)
+
+    /** Lo mismo para cualquier app nuestra (pizarra-93, Bajar.kt). `decir` se llama siempre en el hilo de la pantalla. */
+    fun instalar(a: Activity, url: String, que: String, decir: (String) -> Unit) {
         if (!a.packageManager.canRequestPackageInstalls()) {
-            decir("Permití «Instalar apps desconocidas» para Timón y volvé a tocar Actualizar.")
+            decir("Permití «Instalar apps desconocidas» para Timón, volvé acá y tocá el botón otra vez.")
             try { a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.packageName))) } catch (_: Throwable) { }
             return
         }
-        decir("Bajando la versión nueva…")
+        decir("Bajando $que…")
         thread {
             try {
                 val pi = a.packageManager.packageInstaller
                 val id = pi.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
-                pi.openSession(id).use { s ->
-                    val con = URL(APK_ULTIMA).openConnection() as HttpURLConnection
-                    con.instanceFollowRedirects = true; con.connectTimeout = 15_000; con.readTimeout = 60_000
-                    con.setRequestProperty("User-Agent", "timon-android")
-                    con.inputStream.use { ins -> s.openWrite("timon.apk", 0, -1).use { out -> ins.copyTo(out); s.fsync(out) } }
-                    val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-                    s.commit(PendingIntent.getBroadcast(a, id, Intent(a, InstalarReceiver::class.java), flags).intentSender)
-                }
-                Bitacora.anotar(a, "actualizar: APK bajada, pidiendo instalar")
-                a.runOnUiThread { decir("Listo: confirmá «Actualizar» en la pantalla de Android.") }
+                try {
+                    pi.openSession(id).use { s ->
+                        val con = URL(url).openConnection() as HttpURLConnection
+                        con.instanceFollowRedirects = true; con.connectTimeout = 15_000; con.readTimeout = 60_000
+                        con.setRequestProperty("User-Agent", "timon-android")
+                        con.inputStream.use { ins -> s.openWrite("app.apk", 0, -1).use { out ->
+                            val total = con.contentLengthLong; val b = ByteArray(64 * 1024); var van = 0L; var dicho = 0
+                            while (true) {
+                                val n = ins.read(b); if (n < 0) break
+                                out.write(b, 0, n); van += n
+                                val p = porciento(van, total)
+                                if (p >= dicho + 10) { dicho = p; a.runOnUiThread { decir("Bajando $que… $p %") } }
+                            }
+                            s.fsync(out)
+                        } }
+                        val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                        s.commit(PendingIntent.getBroadcast(a, id, Intent(a, InstalarReceiver::class.java), flags).intentSender)
+                    }
+                } catch (e: Throwable) { try { pi.abandonSession(id) } catch (_: Throwable) { }; throw e }   // una bajada cortada no deja basura
+                Bitacora.anotar(a, "actualizar: APK bajada ($que), pidiendo instalar")
+                a.runOnUiThread { decir("Listo: confirmá en la pantalla de Android.") }
             } catch (e: Throwable) {
-                Bitacora.anotar(a, "actualizar: no se pudo bajar (${e.javaClass.simpleName})")
+                Bitacora.anotar(a, "actualizar: no se pudo bajar $que (${e.javaClass.simpleName})")
                 a.runOnUiThread {
                     decir("No se pudo bajar desde la app; la abro en el navegador.")
-                    try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(APK_ULTIMA))) } catch (_: Throwable) { }
+                    try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Throwable) { }
                 }
             }
         }
     }
 }
+
+/** Cuánto va de la bajada; 0 si el servidor no dijo el tamaño. */
+fun porciento(van: Long, total: Long): Int = if (total <= 0) 0 else (van * 100 / total).toInt().coerceIn(0, 100)
 
 /** Lo que contesta Android al instalar: si pide la confirmación de la persona, se la muestra. */
 class InstalarReceiver : BroadcastReceiver() {
@@ -130,7 +147,8 @@ class InstalarReceiver : BroadcastReceiver() {
                     @Suppress("DEPRECATION") val confirmar = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                     c.startActivity(confirmar.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
-                PackageInstaller.STATUS_SUCCESS -> Bitacora.anotar(c, "actualizar: instalada")
+                PackageInstaller.STATUS_SUCCESS -> { Bitacora.anotar(c, "actualizar: instalada"); AppsWidget.dibujar(c) }   // deja de decir «⬇»
+                PackageInstaller.STATUS_FAILURE_ABORTED -> Bitacora.anotar(c, "actualizar: la persona dijo que no")
                 else -> Bitacora.anotar(c, "actualizar: Android dijo ${i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty().take(80)}")
             }
         } catch (e: Throwable) { Bitacora.anotar(c, "actualizar: ${e.javaClass.simpleName}") }

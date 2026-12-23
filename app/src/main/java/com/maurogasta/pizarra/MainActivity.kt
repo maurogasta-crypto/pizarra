@@ -231,6 +231,7 @@ class MainActivity : Activity() {
         fila.addView(boton("⟳ Traer") { traerAvisos() })
         fila.addView(boton("⚙ Configurar") { configurarAvisos() })
         fila.addView(boton("＋ Widget «Mis apps»") { ponerWidget(AppsWidget::class.java) })   // pizarra-92
+        fila.addView(boton("⬇ Instalar otra app") { startActivity(Intent(this, BajarActivity::class.java)) })   // pizarra-93
         raiz.addView(fila)
         raiz.addView(texto("WhatsApp se prende o se apaga en «Mis avisos por WhatsApp» de tu sitio.", 12f, "#6F757B").apply {
             setOnClickListener { abrir(nube.sitio.panel) }

@@ -49,11 +49,42 @@ class AppsWidgetTest {
         for (a in APPS_ECO) if (a.sitio.isNotEmpty()) assertTrue(a.sitio, SITIOS.any { it.id == a.sitio })
         val pagina = File("../../datos-taller/apps.html")   // en GitHub no está al lado: se compara acá
         if (pagina.exists()) assertEquals(Regex("\\{ id: '([^']+)'").findAll(pagina.readText()).map { it.groupValues[1] }.toSet(), APPS_ECO.map { it.id }.toSet())
+        // El link de cada una es el de la página: si uno cambia, cambia el otro.
+        if (pagina.exists()) for (a in APPS_ECO)
+            assertTrue(a.id, pagina.readText().lines().any { it.contains("id: '${a.id}'") && it.contains("repo: 'maurogasta-crypto/${a.repo}'") && it.contains("apk: '${a.apk}'") })
+        assertEquals("Timón se baja del mismo lugar que se actualiza", APK_ULTIMA, APPS_ECO.first().enlace)
     }
 
-    @Test fun elToqueAbreLaAppYSiNoEstaLaPaginaParaBajarla() {
+    private fun textos(v: View): List<String> = when (v) {
+        is android.view.ViewGroup -> (0 until v.childCount).flatMap { textos(v.getChildAt(it)) }
+        is TextView -> listOf(v.text.toString())
+        else -> emptyList()
+    }
+
+    @Test fun laQueFaltaMuestraSuLinkYLasOtras() {
+        instalar("com.maurogasta.panel")
+        val a = org.robolectric.Robolectric.buildActivity(BajarActivity::class.java, Intent().putExtra("app", "casaverde")).setup().get()
+        val t = textos(a.window.decorView)
+        assertTrue(t.toString(), t.contains("🏡 Instalar Casa Verde") && t.contains("Instalar") && t.contains("Compartir el link"))
+        assertTrue(t.contains("https://github.com/maurogasta-crypto/casaverde-apk/releases/download/ultimo/CasaVerde.apk"))
+        assertTrue("ofrece las otras", t.contains("🔨 remate"))
+        assertFalse("la instalada y Timón no", t.any { it.contains("El panel") || it.contains("Timón") })
+    }
+
+    @Test fun conTodasInstaladasLoDice() {
+        for (a in APPS_ECO.drop(1)) instalar(a.paquete)
+        val a = org.robolectric.Robolectric.buildActivity(BajarActivity::class.java).setup().get()
+        assertTrue(textos(a.window.decorView).contains("Ya tenés todas"))
+    }
+
+    @Test fun elAvanceDeLaBajada() {
+        assertEquals(50, porciento(5, 10)); assertEquals(0, porciento(5, -1)); assertEquals(100, porciento(11, 10))
+    }
+
+    @Test fun elToqueAbreLaAppYSiNoEstaLaOfreceParaInstalar() {
         assertEquals(TiemposActivity::class.java.name, intentDeAppEco(c, "timon").component?.className)
-        assertEquals(URL_APPS, intentDeAppEco(c, "casaverde").dataString)
+        assertEquals(BajarActivity::class.java.name, intentDeAppEco(c, "casaverde").component?.className)
+        assertEquals("casaverde", intentDeAppEco(c, "casaverde").getStringExtra("app"))
         instalar("com.maurogasta.casaverde")
         assertEquals("com.maurogasta.casaverde", intentDeAppEco(c, "casaverde").component?.packageName)
         assertEquals("una que no existe no rompe", URL_APPS, intentDeAppEco(c, "../x").dataString)

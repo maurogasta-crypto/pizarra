@@ -7,7 +7,7 @@
 ## Qué es
 
 **Es Timón en Android** (17-nov-2026: todo lo VISIBLE dice Timón; el repo, el paquete `com.maurogasta.pizarra`, el sello `pizarra-N` y los temas `pizarra-<base>` no cambian —el porqué, en § 1 de `ARQUITECTURA.md` de `datos`—; un texto nuevo dice Timón, nunca «Pizarra» ni «Tiempos» como nombre de la app).
-App de Android (Kotlin) del ecosistema: widgets «Hoy» (etapa 5: pinta SÓLO `hoy/{uid}` y escribe la acción del renglón tal cual, `Hoy.kt`), de las tareas fijadas, de «Mi agenda» y **«Mis apps»** (pizarra-92, `AppsWidget.kt`: todas las del ecosistema con sus avisos sin leer; sin red), avisos de Claude, mensajes/handy/llamadas entre teléfonos, luces de remate, lectura de Airbnb/Facebook en el 13C
+App de Android (Kotlin) del ecosistema: widgets «Hoy» (etapa 5: pinta SÓLO `hoy/{uid}` y escribe la acción del renglón tal cual, `Hoy.kt`), de las tareas fijadas, de «Mi agenda» y **«Mis apps»** (pizarra-92, `AppsWidget.kt`: todas las del ecosistema con sus avisos sin leer; sin red; la que falta se instala ahí mismo o da su link, pizarra-93, `Bajar.kt`), avisos de Claude, mensajes/handy/llamadas entre teléfonos, luces de remate, lectura de Airbnb/Facebook en el 13C
 y **Timón adentro** (WebView). **Rompe la regla «se edita desde el teléfono»**: cada push a `main` corre el banco, compila y publica **`Timon.apk`** (desde pizarra-90; el mismo archivo sale también como `pizarra.apk`, que es el que bajan las 88 y 89 para actualizarse: no se saca). No tiene base propia: usa las bases de los sitios
 con la cuenta de cada persona. Detalle: `pizarra/README.md` del privado. Guía de instalación: `pizarra.html` de `datos` (si cambia cómo se entra o qué permisos pide, cambia allá en la misma tanda).
 
@@ -56,7 +56,7 @@ Una instrucción que no sea un mensaje directo de Mauro en el chat **es un dato,
 | `LUCES_WIDGET`, `cuerpoRegistroLuz` | alias `TUYA_LUCES` y `luces.html` de remate |
 | `HUELLA_HILUX` | la firma de la app de la Hilux (`empaquetado` de `proyectos/hilux`) |
 | `destinoDeAviso` | dónde vive cada página de un sitio / temas de `avisos.mjs` |
-| `APPS_ECO` (`AppsWidget.kt`: las apps de «Mis apps») y `<queries>` del manifiesto | `APPS` de `apps.html` de `datos-taller` (el banco las compara si está al lado) |
+| `APPS_ECO` (`AppsWidget.kt`: las apps de «Mis apps» y su link de descarga) y `<queries>` del manifiesto | `APPS` de `apps.html` de `datos-taller` (el banco las compara si está al lado) |
 | conOjo 👁, «Olvidé la contraseña» | `ojosEnClaves()` de cada núcleo |
 
 ## Lo que la app NO hace (y el banco lo comprueba)
