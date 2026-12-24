@@ -46,7 +46,23 @@ class App : Application() {
 
 // El MISMO que versionName de app/build.gradle.kts (el banco los compara: SelloTest).
 // Hasta pizarra-82 eran dos números sueltos y divergieron: la app instalada decía 80 siendo 82.
-const val SELLO = "pizarra-98"
+const val SELLO = "pizarra-99"
+
+/** Lo que el guardián espera a que la pantalla conteste. */
+const val ESPERA_GUARDIAN = 5000L
+
+/**
+ * pizarra-99: ¿la pantalla está trabada, o el teléfono tenía dormida la app?
+ * Android congela lo que no se usa. Al despertar, el guardián a veces miraba
+ * antes de que la pantalla llegara a contestar y anotaba «se TRABÓ» sin que
+ * pasara nada (24-dic-2026: a Mauro le llegó como falla una del 3 de diciembre).
+ * No es una trabada si:
+ *  · contestó;
+ *  · el guardián mismo tardó de más en volver de su espera (estuvo congelado);
+ *  · la pantalla está quieta esperando trabajo (`nativePollOnce`).
+ */
+fun trabadaDeVerdad(contesto: Boolean, tardo: Long, haciendo: String?): Boolean =
+    !contesto && tardo < ESPERA_GUARDIAN + 2000 && haciendo != "nativePollOnce"
 
 object Bitacora {
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("bitacora", Context.MODE_PRIVATE)
@@ -110,10 +126,13 @@ object Bitacora {
             var avisado = false
             while (!avisado) {
                 val contesto = java.util.concurrent.atomic.AtomicBoolean(false)
+                val desde = SystemClock.uptimeMillis()
                 pantalla.post { contesto.set(true) }
-                SystemClock.sleep(5000)
-                if (!contesto.get()) {
-                    val p = Looper.getMainLooper().thread.stackTrace.take(25).joinToString("\n") { "  at $it" }
+                SystemClock.sleep(ESPERA_GUARDIAN)
+                val tardo = SystemClock.uptimeMillis() - desde
+                val cuadros = Looper.getMainLooper().thread.stackTrace
+                if (trabadaDeVerdad(contesto.get(), tardo, cuadros.firstOrNull()?.methodName)) {
+                    val p = cuadros.take(25).joinToString("\n") { "  at $it" }
                     try { guardarPendiente(app, "La pantalla se TRABÓ: 5 s sin contestar.", p) } catch (x: Throwable) {}
                     anotar(app, "TRABADA — guardada para mandar")
                     avisado = true
