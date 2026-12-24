@@ -296,7 +296,9 @@ fun conTachada(filas: List<Fila>, id: String, hecho: Boolean): List<Fila> =
 
 // pizarra-22: `sobre` es la pieza de la agenda a la que pertenece (agenda-14 de
 // Tiempos); vacío si se dictó suelta.
-data class Alerta(val id: String, val tipo: String, val texto: String, val dia: String, val hora: String, val sobre: String = "")
+data class Alerta(val id: String, val tipo: String, val texto: String, val dia: String, val hora: String, val sobre: String = "",
+                  // pizarra-98: además del sonido, al WhatsApp de su dueño (WhatsappPropio.kt).
+                  val whatsapp: Boolean = false)
 
 private val DIA_RE = Regex("""^\d{4}-\d{2}-\d{2}$""")
 private val HORA_RE = Regex("""^([01]\d|2[0-3]):[0-5]\d$""")
@@ -311,7 +313,8 @@ fun alertaDe(doc: JSONObject): Alerta? {
     val hora = texto(f, "hora").orEmpty().let { if (HORA_RE.matches(it)) it else "08:00" }
     val t = texto(f, "texto")?.trim().orEmpty()
     if (t.isEmpty()) return null
-    return Alerta(id, tipo, t.take(200), dia, hora, texto(f, "sobre").orEmpty().take(120))
+    return Alerta(id, tipo, t.take(200), dia, hora, texto(f, "sobre").orEmpty().take(120),
+        f.optJSONObject("whatsapp")?.optBoolean("booleanValue") == true)
 }
 
 fun alertasDeConsulta(respuesta: JSONArray): List<Alerta> =
@@ -345,14 +348,15 @@ fun consultaAlertas(uid: String): JSONObject = JSONObject().put("structuredQuery
     .put("where", filtro("uid", uid)))
 
 fun alertasAJson(a: List<Alerta>): String = JSONArray().apply {
-    a.forEach { put(JSONObject().put("id", it.id).put("tipo", it.tipo).put("texto", it.texto).put("dia", it.dia).put("hora", it.hora)) }
+    a.forEach { put(JSONObject().put("id", it.id).put("tipo", it.tipo).put("texto", it.texto).put("dia", it.dia).put("hora", it.hora).put("whatsapp", it.whatsapp)) }
 }.toString()
 
 fun alertasDeJson(texto: String?): List<Alerta> = try {
     val a = JSONArray(texto ?: "[]")
     (0 until a.length()).mapNotNull { i ->
         a.optJSONObject(i)?.let { o ->
-            val x = Alerta(o.optString("id"), o.optString("tipo"), o.optString("texto"), o.optString("dia"), o.optString("hora"))
+            val x = Alerta(o.optString("id"), o.optString("tipo"), o.optString("texto"), o.optString("dia"), o.optString("hora"),
+                whatsapp = o.optBoolean("whatsapp"))
             if (x.id.isEmpty() || !DIA_RE.matches(x.dia) || !HORA_RE.matches(x.hora)) null else x
         }
     }

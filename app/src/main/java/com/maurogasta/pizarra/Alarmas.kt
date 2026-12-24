@@ -52,7 +52,7 @@ import kotlin.concurrent.thread
 // sin esperar a la red). Lo que se borró en Tiempos se desprograma.
 //
 // ── LO QUE NO HACE ───────────────────────────────────────────────────────
-// No escribe en la base: apagar una alarma no la borra en Tiempos (el «Listo»
+// No escribe en la base (salvo la marca de «salió por WhatsApp», pizarra-98): apagar una alarma no la borra en Tiempos (el «Listo»
 // de Ahora sí). Y no programa lo que ya pasó: sonar a destiempo enseña a no
 // hacerle caso.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -149,7 +149,7 @@ object Alarmas {
     // mismo número de pedido y sin dirección, Android las confundiría.
     private fun intencion(c: Context, id: String, a: Alerta?, bandera: Int): PendingIntent? {
         val i = Intent(c, AlarmaReceptor::class.java).setAction(ACCION_ALERTA).setData(Uri.parse("tiempos://alerta/$id"))
-        if (a != null) i.putExtra("id", a.id).putExtra("tipo", a.tipo).putExtra("texto", a.texto).putExtra("hora", a.hora)
+        if (a != null) i.putExtra("id", a.id).putExtra("tipo", a.tipo).putExtra("texto", a.texto).putExtra("hora", a.hora).putExtra("whatsapp", a.whatsapp)
         return PendingIntent.getBroadcast(c, 0, i, bandera or PendingIntent.FLAG_IMMUTABLE)
     }
 
@@ -217,6 +217,9 @@ class AlarmaReceptor : BroadcastReceiver() {
                 Bitacora.anotar(c, "alerta RECIBIDA: ${i.getStringExtra("tipo")} ${i.getStringExtra("hora")}", ya = true)
                 Alarmas.avisar(c, i.getStringExtra("id") ?: return, i.getStringExtra("tipo") ?: "recordatorio",
                 i.getStringExtra("texto") ?: "", i.getStringExtra("hora") ?: "")
+                // pizarra-98: y al WhatsApp de su dueño, si lo pidió. goAsync: que Android no cierre el proceso en el medio.
+                if (i.getBooleanExtra("whatsapp", false)) { val r = goAsync()
+                    WhatsappPropio.aLaHora(c, i.getStringExtra("id") ?: "") { try { r?.finish() } catch (e: Throwable) {} } }
             }
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 with(Alarmas) { programar(c, c.alertasGuardadas) }
@@ -233,7 +236,7 @@ class SincroTrabajo : JobService() {
     override fun onStartJob(p: JobParameters): Boolean {
         // pizarra-9: de paso, el latido de la bodega si toca (cada 12 h).
         // pizarra-37: y las respuestas a los pedidos de Facebook, si este teléfono entró a Casa Verde.
-        kotlin.concurrent.thread { try { Bodega.alDia(this) } catch (e: Throwable) {}; Responder.alDia(this); Charla.ponerAlDia(this) }
+        kotlin.concurrent.thread { try { Bodega.alDia(this) } catch (e: Throwable) {}; WhatsappPropio.pendientes(this); Responder.alDia(this); Charla.ponerAlDia(this) }
         // pizarra-20: y la agenda de la semana, si su widget está puesto.
         AgendaWidget.actualizar(this, null)
         Alarmas.sincronizar(this) { jobFinished(p, false) }

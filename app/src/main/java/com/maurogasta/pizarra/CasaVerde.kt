@@ -214,6 +214,10 @@ class CuentaCasaVerde(contexto: Context) {
     fun busqueda(): JSONObject? = camposDeBatchGet(pedir("https://firestore.googleapis.com/v1/${cv.docs}:batchGet",
         JSONObject().put("documents", JSONArray().put("${cv.docs}/$COLECCION_BUSQUEDA/actual")).toString(), "application/json", token()))
 
+    /** pizarra-98: mi número y mi clave de CallMeBot (los cargo yo en «Mis avisos»). Se usan y se olvidan. */
+    fun contactoWa(): Pair<String, String>? = contactoWa(camposDeBatchGet(pedir("https://firestore.googleapis.com/v1/${cv.docs}:batchGet",
+        JSONObject().put("documents", JSONArray().put("${cv.docs}/avisos_contacto/$uid")).toString(), "application/json", token())))
+
     /** «Respondido» o «descartado», a nombre de quien entró en este teléfono. */
     fun marcar(id: String, estado: String) {
         pedir("https://firestore.googleapis.com/v1/${cv.docs}:commit",

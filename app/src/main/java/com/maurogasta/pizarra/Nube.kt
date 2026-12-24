@@ -361,6 +361,14 @@ class Nube(contexto: Context) {
             consultaAlertas(yo).toString(), "application/json", token())))
     }
 
+    /** pizarra-98: una alerta como está AHORA en la base, para mandarla por WhatsApp. */
+    fun alertaWa(id: String): AlertaWa? {
+        deTiempos()
+        return alertaWaDe(JSONArray(pedir("https://firestore.googleapis.com/v1/$BASE_DOCS:batchGet",
+            JSONObject().put("documents", JSONArray().put("$BASE_DOCS/alertas/$id")).toString(), "application/json", token())))
+    }
+    fun marcarWa(id: String, en: String, mal: String, updateTime: String?) { deTiempos(); commit(cuerpoMarcaWa(BASE_DOCS, id, en, mal, updateTime)) }
+
     /** Los deseos de los dos, para «Hoy se puede» (pizarra-2). */
     fun deseos(): List<Deseo> = deTiempos().let { _ -> deseosDeConsulta(JSONArray(pedir("https://firestore.googleapis.com/v1/$BASE_DOCS:runQuery",
         consultaDeseos().toString(), "application/json", token()))) }
