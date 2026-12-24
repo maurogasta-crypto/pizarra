@@ -53,12 +53,13 @@ val CUENTAS = listOf(
     deSitio("remate", "remate"),
     Cuenta("panel", "El panel", "datos-830f8", "AIzaSyAxWOM9ZEHt6CXh8Nf1qU6FvL2uh1wFbug", "https://maurogasta-crypto.github.io/datos/", "personas", "panel"),
     Cuenta("bandomaps", "BandoMaps", "tocatoca-621a5", "AIzaSyDdBEPqcKk9815MS2CdOlaFHmJcEup2UFU", "https://tocatoca-il7f.vercel.app/", pedido = "bandomaps"),
+    Cuenta("camila", "Camila", "cami-ab0dc", "AIzaSyBj8OZFyInP_GuC42RGBHhZvzqxkzxJQk8", "https://maurogasta-crypto.github.io/Cami/"),
 )
 fun cuenta(id: String?): Cuenta? = CUENTAS.firstOrNull { it.id == id }
 
 /** Qué cuenta usa cada app de «Mis apps» (`APPS_ECO`); las que no están acá no tienen cuenta. */
 val CUENTA_DE_APP = mapOf("timon" to "tiempos", "casaverde" to "casaverde", "casayourte" to "casayourte", "casapuntos" to "casapuntos",
-    "remate" to "remate", "panel" to "panel", "bandomaps-alumno" to "bandomaps", "bandomaps-docente" to "bandomaps")
+    "remate" to "remate", "panel" to "panel", "bandomaps-alumno" to "bandomaps", "bandomaps-docente" to "bandomaps", "camila" to "camila")
 
 /** Las APK que pueden pedir su sesión: su huella de firma (SHA-256) y dónde la usa su página. La primera cuenta es la que da los avisos. */
 data class Cliente(val huella: String, val destinos: List<DestinoWeb>)
@@ -71,6 +72,7 @@ val CLIENTES = mapOf(
     "com.maurogasta.panel" to Cliente("FEADA876FDC18C4CB3E45829E479908E5D2C1D27B8750889419803735136780B", listOf(DestinoWeb("panel"))),
     "com.maurogasta.bandomaps.alumno" to Cliente("1F93670E5BF6AB761EAE882E8534C200C042F5F52CFFEC0F3594C8A5A2F5B7EF", listOf(DestinoWeb("bandomaps"))),
     "com.maurogasta.bandomaps.docente" to Cliente("47B9E9EDA0FC31A1CB66979AA2F6E7D2115E8CDBBAFAFFB4EF1A8250EF736E2A", listOf(DestinoWeb("bandomaps"))),
+    "com.maurogasta.cami" to Cliente("CEAECAC8ACF09A46C530E67AF65D73D73B28D13465D8AC8540A252F32F97026D", listOf(DestinoWeb("camila"))),
 )
 /** Las que usa el sitio de Timón adentro de esta app: los nombres son los de `firebase-init.js` y los conectores de cada sitio. */
 val DESTINOS_TIMON = listOf(DestinoWeb("tiempos", "tiempos"), DestinoWeb("casaverde"), DestinoWeb("escuela", "escuela"), DestinoWeb("casapuntos", "casapuntos"))

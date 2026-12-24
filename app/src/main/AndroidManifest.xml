@@ -48,6 +48,7 @@
         <package android:name="com.maurogasta.bandomaps.alumno" />
         <package android:name="com.maurogasta.bandomaps.docente" />
         <package android:name="com.maurogasta.gestos" />
+        <package android:name="com.maurogasta.cami" />
     </queries>
 
 

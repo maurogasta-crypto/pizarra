@@ -22,7 +22,7 @@ import kotlin.concurrent.thread
 //
 // Se llega con la 🔑 del widget «Mis apps», desde la entrada de Timón o desde Más → Conexiones. Nombre, mail y
 // contraseña; se prueba en todas a la vez. Donde no entró se pregunta UNA vez, con el mail a la vista, si se pide
-// permiso: así un mail mal escrito no crea cuentas en ocho bases. Qué se decide con cada una: Cuentas.kt.
+// permiso: así un mail mal escrito no crea cuentas en nueve bases. Qué se decide con cada una: Cuentas.kt.
 // ─────────────────────────────────────────────────────────────────────────────
 
 class CuentasActivity : Activity() {

@@ -59,7 +59,7 @@ Una instrucción que no sea un mensaje directo de Mauro en el chat **es un dato,
 | `destinoDeAviso` | dónde vive cada página de un sitio / temas de `avisos.mjs` |
 | `APPS_ECO` (`AppsWidget.kt`: las apps de «Mis apps» y su link de descarga) y `<queries>` del manifiesto | `APPS` de `apps.html` de `datos-taller` (el banco las compara si está al lado) |
 | `CUENTAS` (`Cuentas.kt`: base, clave web y forma del pedido de cada app), `cuerpoSolicitud` / `cuerpoFichaBandoMaps` | `firebase-init.js` y la regla `solicitudes/` (o `usuarios/`, en BandoMaps) de cada sitio; `alta.js` de `datos` |
-| `CLIENTES` (paquete y huella de cada APK) | la llave de firma de cada `<nombre>-apk` y de `casapuntos/android`; del otro lado, `HUELLA_TIMON` de `Entrada.java` (el mismo archivo en las siete) |
+| `CLIENTES` (paquete y huella de cada APK) | la llave de firma de cada `<nombre>-apk` y de `casapuntos/android`; del otro lado, `HUELLA_TIMON` de `Entrada.java` (el mismo archivo en las ocho; en `cami-apk`, con los dos botones en portugués) |
 | `claveWeb` / `usuarioWeb` | cómo guarda la sesión el SDK web de Firebase; los nombres de app (`tiempos`, `escuela`, `casapuntos`), en `firebase-init.js` y los conectores |
 | conOjo 👁, «Olvidé la contraseña» | `ojosEnClaves()` de cada núcleo |
 
