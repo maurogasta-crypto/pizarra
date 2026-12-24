@@ -23,7 +23,7 @@ import java.io.File
 @Config(sdk = [35])
 class CuentasTest {
     private val c: Context get() = RuntimeEnvironment.getApplication()
-    @org.junit.Before fun sinRed() { Nube.sinRed = true }
+    @get:org.junit.Rule val sinRed = SinRed()
 
     /** Una base: las cuentas (mail → contraseña), los documentos y lo que se escribió. */
     private class Base(val claves: MutableMap<String, String> = mutableMapOf(), val docs: MutableMap<String, JSONObject> = mutableMapOf(),

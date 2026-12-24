@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AppTest {
-    @org.junit.Before fun sinRed() { Nube.sinRed = true }
+    @get:org.junit.Rule val sinRed = SinRed()
 
     private fun conSesion(sitio: String? = null) {
         val c = RuntimeEnvironment.getApplication()

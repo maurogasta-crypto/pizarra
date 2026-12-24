@@ -22,6 +22,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class HoyTest {
+    @get:org.junit.Rule val sinRed = SinRed()
     private fun s(v: String) = JSONObject().put("stringValue", v)
     private fun m(vararg pares: Pair<String, JSONObject>) =
         JSONObject().put("mapValue", JSONObject().put("fields", JSONObject().apply { for ((k, v) in pares) put(k, v) }))

@@ -21,6 +21,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AppsWidgetTest {
+    @get:org.junit.Rule val sinRed = SinRed()
     private val ahora = instante("2026-12-23T12:00:00Z")!!
     private fun aviso(id: String, sitio: String, leido: Boolean = false, creado: String = "2026-12-23T11:00:00Z") = Aviso(id, sitio, "novedades", "x", creado, leido)
     private val c: Context get() = RuntimeEnvironment.getApplication()

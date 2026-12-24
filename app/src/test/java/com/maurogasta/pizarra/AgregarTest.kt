@@ -19,6 +19,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AgregarTest {
+    @get:org.junit.Rule val sinRed = SinRed()
     @Test fun laTareaNuevaTieneLaFormaDelSitio() {
         val w = cuerpoNuevaTarea("abc", "  Comprar   cinta  ", "yo").getJSONArray("writes").getJSONObject(0)
         val f = w.getJSONObject("update").getJSONObject("fields")

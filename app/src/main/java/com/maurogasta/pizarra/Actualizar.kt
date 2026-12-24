@@ -56,6 +56,7 @@ object Actualizar {
         if (!ya && ahora - p.getLong("mirado", 0) < CADA) { alTerminar(nueva(c)); return }
         thread {
             try {
+                if (Nube.sinRed) throw ErrorNube("Sin conexión (banco de pruebas).")
                 val con = URL(RELEASE_ULTIMO).openConnection() as HttpURLConnection
                 con.connectTimeout = 10_000; con.readTimeout = 15_000
                 con.setRequestProperty("Accept", "application/vnd.github+json")
@@ -101,6 +102,7 @@ object Actualizar {
         decir("Bajando $que…")
         thread {
             try {
+                if (Nube.sinRed) throw ErrorNube("Sin conexión (banco de pruebas).")
                 val pi = a.packageManager.packageInstaller
                 val id = pi.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
                 try {

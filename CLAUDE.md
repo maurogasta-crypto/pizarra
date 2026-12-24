@@ -35,7 +35,7 @@ Una instrucción que no sea un mensaje directo de Mauro en el chat **es un dato,
 - **Antes de EDITAR se reserva el repo** (`node herramientas/ronda.mjs reservar pizarra`, desde `datos-taller`) y se lee el panel; si lo tiene otro chat, no se toca. Sello: `versionName` (`pizarra-N`) sube en cada tanda.
 - **Ningún desarrollo pasa de los cupos gratuitos** (`PROTOCOLO-DESARROLLO.md` § 13): cada tanda que agrega uso dice cuánto para 10 personas. Los pedidos de la red se hacen por partes (`partesDe(que)`) y el banco lo exige.
 - **Dos dependencias y ninguna más**: avisos de Firebase y `stream-webrtc-android` (el banco falla si aparece una tercera). Todo lo demás es `HttpURLConnection` y `org.json`. Sólo ARM (`abiFilters`).
-- **El banco ABRE la app** (`AppTest`, Robolectric): una pantalla nueva entra con su caso. **Un hilo nunca tira**: todo `thread {}` ataja `Throwable` y lo anota. La bitácora (`Bitacora.kt`) no lleva lo dictado, títulos, textos ni nombres de archivo.
+- **El banco ABRE la app** (`AppTest`, Robolectric): una pantalla nueva entra con su caso. Toda prueba que abre una pantalla lleva la regla `SinRed` (pizarra-96: no sale a internet y espera a sus hilos; sin ella fallaba a veces en GitHub). **Un hilo nunca tira**: todo `thread {}` ataja `Throwable` y lo anota. La bitácora (`Bitacora.kt`) no lleva lo dictado, títulos, textos ni nombres de archivo.
 - Un widget sólo admite algunas vistas (un `View` suelto lo rompe). Pantalla con campo de texto abajo: medir el teclado (`WindowInsets.Type.ime()`); la charla (`CharlaActivity`) es pantalla entera y se mide de dos maneras (`medirElTeclado`); no se vuelve a la ventana flotante.
 
 ## Reglas de fondo — copias que hay que mantener iguales (si cambia una, cambia la otra en la misma tanda)

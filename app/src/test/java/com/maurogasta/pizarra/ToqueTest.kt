@@ -16,6 +16,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ToqueTest {
+    @get:org.junit.Rule val sinRed = SinRed()
     private fun tocar(extras: Intent.() -> Unit) =
         Robolectric.buildActivity(ToqueActivity::class.java, Intent(RuntimeEnvironment.getApplication(), ToqueActivity::class.java).apply(extras)).setup().get()
 
