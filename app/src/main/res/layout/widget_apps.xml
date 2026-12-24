@@ -34,6 +34,21 @@
             android:ellipsize="end"
             android:textColor="#A9AEB6"
             android:textSize="12sp" />
+        <!-- pizarra-95: un solo registro para todas (CuentasActivity.kt). -->
+        <TextView
+            android:id="@+id/entrar_apps"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:contentDescription="Entrar en todas las apps"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="6dp"
+            android:text="🔑 Entrar"
+            android:textColor="#EAD9A0"
+            android:textSize="13sp" />
     </LinearLayout>
 
     <GridView

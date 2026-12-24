@@ -19,7 +19,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TiemposActivity.kt — Tiempos ADENTRO de la app. Sello: pizarra-20
+// TiemposActivity.kt — Tiempos ADENTRO de la app. Sello: pizarra-95
 //
 // pizarra-14 (tiempos:V10): la Pizarra es de todo el equipo. Sin cuenta, o con
 // una de otro sitio, el ícono abre la pantalla de la app (entrar y los avisos):
@@ -100,7 +100,22 @@ class TiemposActivity : Activity() {
         }
         setContentView(marco)
         if (estado != null) web.restoreState(estado)
-        if (web.url == null) web.loadUrl(urlPedida(intent))
+        if (web.url == null && !ponerCuentas(urlPedida(intent))) web.loadUrl(urlPedida(intent))
+    }
+
+    /** pizarra-95: lo que se registró en «Entrar en todas» también vale adentro de Timón (y para Casa Verde, la escuela y Puntos). Una vez cada sesión. */
+    private fun ponerCuentas(destino: String): Boolean {
+        val p = getSharedPreferences("cuentas_web", MODE_PRIVATE)
+        val (sesiones, cuando) = Cuentas.paraLaPagina(this, DESTINOS_TIMON, p.getLong("usada", 0L))
+        if (sesiones.length() == 0) return false
+        p.edit().putLong("usada", cuando).apply()
+        web.loadDataWithBaseURL(TIEMPOS_URL + "entrada-timon", paginaDeEntrada(sesiones, destino), "text/html", "utf-8", null)
+        return true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::web.isInitialized && web.url != null) ponerCuentas(web.url?.takeIf { esDeTiempos(it) } ?: TIEMPOS_URL)
     }
 
     override fun onNewIntent(i: Intent) {
@@ -117,6 +132,8 @@ class TiemposActivity : Activity() {
         if (esDeTiempos(url) && url.contains("?app=ajustes")) { startActivity(Intent(this, MainActivity::class.java)); return true }
         // pizarra-94: «Mensajes» de Timón abre la charla de verdad (voz, fotos, avisos que se van), no una copia.
         if (esDeTiempos(url) && url.contains("?app=mensajes")) { startActivity(CharlaActivity.abrir(this, "")); return true }
+        // pizarra-95: Más → Conexiones ofrece entrar en todas las apps de una vez.
+        if (esDeTiempos(url) && url.contains("?app=cuentas")) { startActivity(Intent(this, CuentasActivity::class.java)); return true }
         if (esDeTiempos(url)) return false
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { }
         return true

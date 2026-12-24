@@ -201,6 +201,17 @@
             android:exported="false"
             android:launchMode="singleTop" />
 
+        <!-- pizarra-95: un registro para todas las apps, y la puerta por la que cada una pide su sesión (paquete y firma comprobados). -->
+        <activity
+            android:name=".CuentasActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize" />
+        <provider
+            android:name=".CuentasProveedor"
+            android:authorities="com.maurogasta.pizarra.cuentas"
+            android:exported="true" />
+
         <activity
             android:name=".AbrirActivity"
             android:exported="false"

@@ -145,6 +145,11 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (!yaAbrio) { yaAbrio = true; return }      // la primera vez ya cargó onCreate
+        // pizarra-95: volvió de «Entrar en todas» con la sesión puesta.
+        if (pintadaSinSesion && nube.conSesion) {
+            if (nube.esTiempos) { startActivity(Intent(this, TiemposActivity::class.java)); finish() } else pintar()
+            return
+        }
         refrescarBodega()
         Actualizar.revisar(this) { runOnUiThread { ponerBarraNueva() } }
         if (!nube.conSesion || alertasVista == null) return
@@ -159,7 +164,9 @@ class MainActivity : Activity() {
         if (i.getBooleanExtra(EXTRA_ACTUALIZAR, false)) Actualizar.instalar(this) { decir(it) }
     }
 
+    private var pintadaSinSesion = false
     private fun pintar() {
+        pintadaSinSesion = !nube.conSesion
         raiz.removeAllViews()
         raiz.addView(titulo(if (!nube.conSesion || nube.esTiempos) "Timón" else "Timón · ${nube.sitio.nombre}"))
         barraNueva = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
@@ -176,6 +183,8 @@ class MainActivity : Activity() {
     private var sitioElegido = "tiempos"
 
     private fun pintarEntrada() {
+        // pizarra-95: la entrada de siempre queda abajo, para quien usa un solo sitio.
+        raiz.addView(boton("🔑 Entrar en todas las apps, una sola vez") { startActivity(Intent(this, CuentasActivity::class.java)) })
         raiz.addView(texto("¿De qué sitio sos? Entrá con la misma cuenta que usás ahí. La contraseña se usa una sola vez y no queda guardada en el teléfono.", 14f, "#C8CCD0"))
         val grupo = android.widget.RadioGroup(this)
         for (s in SITIOS.filter { it.cuenta }) grupo.addView(android.widget.RadioButton(this).apply {
@@ -231,6 +240,7 @@ class MainActivity : Activity() {
         fila.addView(boton("⟳ Traer") { traerAvisos() })
         fila.addView(boton("⚙ Configurar") { configurarAvisos() })
         fila.addView(boton("＋ Widget «Mis apps»") { ponerWidget(AppsWidget::class.java) })   // pizarra-92
+        fila.addView(boton("🔑 Entrar en todas") { startActivity(Intent(this, CuentasActivity::class.java)) })   // pizarra-95
         fila.addView(boton("⬇ Instalar otra app") { startActivity(Intent(this, BajarActivity::class.java)) })   // pizarra-93
         raiz.addView(fila)
         raiz.addView(texto("WhatsApp se prende o se apaga en «Mis avisos por WhatsApp» de tu sitio.", 12f, "#6F757B").apply {

@@ -14,7 +14,7 @@ import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AppsWidget.kt — «Mis apps»: todas las del ecosistema en un solo widget. Sello: pizarra-93
+// AppsWidget.kt — «Mis apps»: todas las del ecosistema en un solo widget. Sello: pizarra-95
 //
 // Mauro, 23-dic-2026: «Quiero generar un widget que pueda unir todas las apps
 // del ecosistema». Una grilla: el ícono abre la app; el numerito son los avisos
@@ -47,7 +47,7 @@ val APPS_ECO = listOf(
     AppEco("gestos", "Theremin", "👋", "com.maurogasta.gestos", "gestos", "gestos.apk"),
 )
 
-data class CeldaApp(val app: AppEco, val instalada: Boolean, val sinLeer: Int)
+data class CeldaApp(val app: AppEco, val instalada: Boolean, val sinLeer: Int, /** pizarra-95: qué falta para entrar («»: nada o no se sabe). */ val estado: String = "")
 
 /** Las instaladas primero, cada grupo en su orden de siempre: el dedo las encuentra en el mismo lugar. Un aviso de más de 7 días ya no cuenta. */
 fun celdasDeApps(instaladas: Set<String>, avisos: List<Aviso>, ahora: Long): List<CeldaApp> {
@@ -72,9 +72,9 @@ class AppsWidget : AppWidgetProvider() {
     override fun onUpdate(contexto: Context, manager: AppWidgetManager, ids: IntArray) = dibujar(contexto)
 
     companion object {
-        fun celdas(c: Context): List<CeldaApp> = celdasDeApps(
+        fun celdas(c: Context): List<CeldaApp> = Cuentas.estados(c).let { est -> celdasDeApps(
             APPS_ECO.map { it.paquete }.filter { it == c.packageName || c.packageManager.getLaunchIntentForPackage(it) != null }.toSet(),
-            with(Buzon) { c.avisosGuardados }, System.currentTimeMillis())
+            with(Buzon) { c.avisosGuardados }, System.currentTimeMillis()).map { it.copy(estado = est[CUENTA_DE_APP[it.app.id]].orEmpty()) } }
 
         fun dibujar(contexto: Context) {
             val manager = AppWidgetManager.getInstance(contexto)
@@ -90,6 +90,10 @@ class AppsWidget : AppWidgetProvider() {
                 v.setOnClickPendingIntent(R.id.titulo_apps, PendingIntent.getActivity(contexto, 92,
                     Intent(contexto, MainActivity::class.java).putExtra("avisos", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                // pizarra-95: la 🔑 registra una vez y entra en todas (CuentasActivity.kt).
+                v.setTextViewText(R.id.entrar_apps, if (Cuentas.hayRegistro(contexto)) "🔑" else "🔑 Entrar en todas")
+                v.setOnClickPendingIntent(R.id.entrar_apps, PendingIntent.getActivity(contexto, 94,
+                    Intent(contexto, CuentasActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 // La plantilla de una grilla tiene que ser MUTABLE para que cada celda diga cuál es.
                 v.setPendingIntentTemplate(R.id.grilla_apps, PendingIntent.getActivity(contexto, 93,
                     Intent(contexto, AbrirActivity::class.java).setAction("app"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE))
@@ -122,7 +126,7 @@ class CeldasApps(private val contexto: Context) : RemoteViewsService.RemoteViews
         v.setViewVisibility(R.id.app_icono, if (icono != null) View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.app_emoji, if (icono == null) View.VISIBLE else View.GONE)
         if (icono != null) v.setImageViewBitmap(R.id.app_icono, icono) else v.setTextViewText(R.id.app_emoji, c.app.emoji)
-        v.setTextViewText(R.id.app_nombre, if (c.instalada) c.app.nombre else "⬇ ${c.app.nombre}")
+        v.setTextViewText(R.id.app_nombre, if (c.instalada) marcaDeEstado(c.estado) + c.app.nombre else "⬇ ${c.app.nombre}")
         v.setTextColor(R.id.app_nombre, if (c.instalada) 0xFFE8EAED.toInt() else 0xFF8A8F98.toInt())
         v.setViewVisibility(R.id.app_cuenta, if (c.sinLeer > 0) View.VISIBLE else View.GONE)
         v.setTextViewText(R.id.app_cuenta, if (c.sinLeer > 9) "9+" else "${c.sinLeer}")

@@ -75,6 +75,7 @@ object Alarmas {
         thread {
             val msg = try {
                 val nube = Nube(ctx)
+                try { Cuentas.revisarPendientes(ctx) } catch (e: Throwable) { Bitacora.anotar(ctx, "cuentas: ${e.javaClass.simpleName}") }   // pizarra-95
                 if (nube.conSesion) try { Buzon.ponerAlDia(ctx, nube) } catch (e: Throwable) {
                     Bitacora.anotar(ctx, "avisos: " + (e.message ?: e.toString()).take(200)) }
                 if (!nube.conSesion) "sin sesión" else if (!nube.esTiempos) "sin alertas: no es una cuenta de Timón" else {
