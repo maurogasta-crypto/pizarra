@@ -44,7 +44,7 @@ val APPS_ECO = listOf(
     AppEco("hilux", "Hilux", "🚙", "uy.gasta.sitd_hilux", "sitd-hilux", "sitd-hilux.apk", "hilux"),
     AppEco("bandomaps-alumno", "BandoMaps", "🎹", "com.maurogasta.bandomaps.alumno", "bandomaps-alumno-apk", "BandoMaps.apk"),
     AppEco("bandomaps-docente", "Profesor", "🎼", "com.maurogasta.bandomaps.docente", "bandomaps-docente-apk", "BandoMapsProfesor.apk", "harmonia"),
-    AppEco("camila", "Camila", "🖼️", "com.maurogasta.cami", "cami-apk", "Camila.apk"),
+    AppEco("camila", "Kamilly", "🖼️", "com.maurogasta.cami", "cami-apk", "Kamilly.apk"),
     AppEco("gestos", "Theremin", "👋", "com.maurogasta.gestos", "gestos", "gestos.apk"),
 )
 

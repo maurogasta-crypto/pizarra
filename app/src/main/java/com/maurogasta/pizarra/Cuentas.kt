@@ -53,7 +53,7 @@ val CUENTAS = listOf(
     deSitio("remate", "remate"),
     Cuenta("panel", "El panel", "datos-830f8", "AIzaSyAxWOM9ZEHt6CXh8Nf1qU6FvL2uh1wFbug", "https://maurogasta-crypto.github.io/datos/", "personas", "panel"),
     Cuenta("bandomaps", "BandoMaps", "tocatoca-621a5", "AIzaSyDdBEPqcKk9815MS2CdOlaFHmJcEup2UFU", "https://tocatoca-il7f.vercel.app/", pedido = "bandomaps"),
-    Cuenta("camila", "Camila", "cami-ab0dc", "AIzaSyBj8OZFyInP_GuC42RGBHhZvzqxkzxJQk8", "https://maurogasta-crypto.github.io/Cami/"),
+    Cuenta("camila", "Kamilly", "cami-ab0dc", "AIzaSyBj8OZFyInP_GuC42RGBHhZvzqxkzxJQk8", "https://maurogasta-crypto.github.io/Cami/"),
 )
 fun cuenta(id: String?): Cuenta? = CUENTAS.firstOrNull { it.id == id }
 
