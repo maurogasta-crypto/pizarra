@@ -135,6 +135,21 @@ class CompartirTest {
         assertFalse(puedeIrATiempos(0, "text/plain", "  "))
     }
 
+    /** pizarra-100: la captura de cualquier app puede ser una observación para Claude, y el botón está a la vista. */
+    @Test fun unaObservacion_hastaTresImagenes_yElBoton() {
+        assertTrue(puedeSerObservacion(1, "image/png", "")); assertTrue(puedeSerObservacion(3, "image/*", "")); assertFalse(puedeSerObservacion(4, "image/*", ""))
+        assertTrue(puedeSerObservacion(1, "application/pdf", "")); assertFalse(puedeSerObservacion(1, "video/mp4", "")); assertFalse(puedeSerObservacion(0, "text/plain", " "))
+        val n = "https://res.cloudinary.com/dnwfu8ffn/image/upload/v1/a.jpg"; val c = java.net.URLEncoder.encode(n, "UTF-8")
+        assertEquals(TIEMPOS_URL + "?observar=1&imagen=$c&imagen=$c&texto=No+abre", urlObservar(listOf(n, "https://evil.example/a.jpg", n), " No abre "))
+        assertTrue(esDeTiempos(urlObservar(emptyList())))
+        val i = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, Uri.parse("content://x/f.png"))
+        val a = Robolectric.buildActivity(EnviarActivity::class.java, i).setup().get()
+        shadowOf(Looper.getMainLooper()).idle()
+        val vistas = ArrayList<android.view.View>(); a.window.decorView.findViewsWithText(vistas, "Observación para Claude", android.view.View.FIND_VIEWS_WITH_TEXT)
+        assertEquals(1, vistas.size); vistas[0].performClick(); shadowOf(Looper.getMainLooper()).idle()
+        assertNull("sin cuenta no abre nada", shadowOf(a).nextStartedActivity)
+    }
+
     @Test fun unPdf_seReconocePorComoEmpieza_noPorElNombre() {
         assertTrue(Imagenes.esPdf("%PDF-1.7".toByteArray()))
         assertFalse(Imagenes.esPdf(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())))   // un JPEG

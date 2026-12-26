@@ -429,6 +429,12 @@ fun urlTarea(id: String): String =
 fun urlGasto(imagen: String = ""): String =
     TIEMPOS_URL + "?gasto=1" + (if (esImagenNuestra(imagen)) "&imagen=" + java.net.URLEncoder.encode(imagen, "UTF-8") else "")
 
+/** pizarra-100: la observación de Timón (`simple.js`, `?observar=`), con hasta tres imágenes ya subidas a nuestra cuenta. */
+fun urlObservar(imagenes: List<String>, texto: String = ""): String =
+    TIEMPOS_URL + "?observar=1" +
+        imagenes.filter { esImagenNuestra(it) }.take(3).joinToString("") { "&imagen=" + java.net.URLEncoder.encode(it, "UTF-8") } +
+        (if (texto.isNotBlank()) "&texto=" + java.net.URLEncoder.encode(texto.trim().take(1500), "UTF-8") else "")
+
 fun urlDictado(texto: String, imagen: String = ""): String =
     TIEMPOS_URL + "?dictar=" + java.net.URLEncoder.encode(texto.trim().take(2000), "UTF-8") +
         (if (esImagenNuestra(imagen)) "&imagen=" + java.net.URLEncoder.encode(imagen, "UTF-8") else "")

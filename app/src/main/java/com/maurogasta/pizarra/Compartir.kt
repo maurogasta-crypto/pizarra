@@ -184,6 +184,10 @@ class GuardarReceptor : BroadcastReceiver() {
 fun puedeIrATiempos(archivos: Int, tipo: String, texto: String): Boolean =
     if (archivos == 0) texto.isNotBlank() else archivos == 1 && (tipo.startsWith("image/") || tipo == "application/pdf")
 
+/** pizarra-100: hasta tres imágenes (o un PDF), o un texto, pueden ser una observación para Claude. */
+fun puedeSerObservacion(archivos: Int, tipo: String, texto: String): Boolean =
+    if (archivos == 0) texto.isNotBlank() else (archivos <= 3 && tipo.startsWith("image/")) || (archivos == 1 && tipo == "application/pdf")
+
 class EnviarActivity : Activity() {
     private val uris = mutableListOf<Uri>()
     private val info = mutableListOf<Pair<String, Long>>()
@@ -193,6 +197,7 @@ class EnviarActivity : Activity() {
     @Volatile private var mandando = false
     @Volatile private var subiendo = false
     private var botonTiempos: Button? = null
+    private var botonObservacion: Button? = null
 
     override fun onCreate(estado: Bundle?) {
         super.onCreate(estado)
@@ -210,6 +215,12 @@ class EnviarActivity : Activity() {
             text = "📅 Llevar a Timón (factura o pregunta)"; isAllCaps = false
             setOnClickListener { llevarATiempos() }
             botonTiempos = this
+        })
+        // pizarra-100 (Mauro, 26-dic-2026): lo que se ve en cualquier app se manda al chat que la trabaja, con la captura.
+        if (puedeSerObservacion(uris.size, tipoCompartido(), texto)) caja.addView(Button(this).apply {
+            text = "💬 Observación para Claude"; isAllCaps = false
+            setOnClickListener { subirYAbrirLaObservacion() }
+            botonObservacion = this
         })
         caja.addView(Button(this).apply { text = "Cancelar"; setOnClickListener { finish() } })
         setContentView(caja)
@@ -281,6 +292,37 @@ class EnviarActivity : Activity() {
                     dice.text = "No pude subir la factura: ${e.message ?: "error"}. Probá de nuevo."
                     pintarDestinos()
                 })
+            }
+        }
+    }
+
+    /** Sube las capturas y abre Timón en la observación, con ellas puestas: ahí se elige de qué aplicación es, se escribe y se manda. */
+    private fun subirYAbrirLaObservacion() {
+        if (subiendo || mandando) return
+        val n = Nube(this)
+        if (!n.conSesion || !n.esTiempos) { dice.text = "Primero entrá con tu cuenta de Timón (abrí la app) y volvé a compartir."; return }
+        subiendo = true
+        botonTiempos?.isEnabled = false; botonObservacion?.isEnabled = false
+        lista.removeAllViews()
+        dice.text = if (uris.isEmpty()) "Abriendo Timón…" else "Subiendo la imagen…"
+        val app = applicationContext
+        val us = uris.toList()
+        thread {
+            val r = try { Result.success(us.map { Imagenes.subir(app, it) }) } catch (e: Throwable) { Result.failure(e) }
+            runOnUiThread {
+                subiendo = false
+                val error = r.exceptionOrNull() ?: try {
+                    startActivity(Intent(this, TiemposActivity::class.java).putExtra(EXTRA_URL, urlObservar(r.getOrThrow(), texto))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                    Bitacora.anotar(app, "compartir: observación con ${us.size} imagen(es)")
+                    finish(); null
+                } catch (e: Throwable) { e }
+                if (error != null) {
+                    Bitacora.anotar(app, "compartir: la observación no salió (${error.javaClass.simpleName})")
+                    botonTiempos?.isEnabled = true; botonObservacion?.isEnabled = true
+                    dice.text = "No pude abrir la observación: ${error.message ?: "error"}. Probá de nuevo."
+                    pintarDestinos()
+                }
             }
         }
     }
