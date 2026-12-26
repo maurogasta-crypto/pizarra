@@ -19,7 +19,7 @@ import org.json.JSONObject
 val COL_DE_LA_CASA = setOf("tareas", "items", "hoy", "agendas", "alertas", "eventos", "turnos", "dias", "familia", "marcas", "bloques",
     "sesiones", "movimientos", "recurrentes", "extractos", "propuestas", "auditoria", "deseos", "comentarios",
     "mensajes")   // su charla con la familia: `casas/{uid}/mensajes`, lo único de su casa que ella lee
-val COL_DE_TODOS = setOf("solicitudes", "avisos", "reportes", "compartidas")
+val COL_DE_TODOS = setOf("solicitudes", "avisos", "reportes", "compartidas", "invitados")
 /** Lo que una persona manda a propósito: si no se puede, se dice. */
 private val COL_DE_CHARLA = setOf("audios", "archivos", "llamadas")
 

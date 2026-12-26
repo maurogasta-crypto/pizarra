@@ -184,9 +184,11 @@ class MainActivity : Activity() {
     private var sitioElegido = "tiempos"
 
     private fun pintarEntrada() {
-        // pizarra-95: la entrada de siempre queda abajo, para quien usa un solo sitio.
-        raiz.addView(boton("🔑 Entrar en todas las apps, una sola vez") { startActivity(Intent(this, CuentasActivity::class.java)) })
-        raiz.addView(texto("¿De qué sitio sos? Entrá con la misma cuenta que usás ahí. La contraseña se usa una sola vez y no queda guardada en el teléfono.", 14f, "#C8CCD0"))
+        // pizarra-102 (Mauro, 26-dic: «simple e intuitiva»): mail, contraseña y adentro. Lo demás queda plegado abajo.
+        raiz.addView(texto("Entrá con tu mail y tu contraseña de siempre: los de Casa Verde sirven.", 16f, "#C8CCD0"))
+        val otras = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        otras.addView(boton("🔑 Entrar en todas las apps, una sola vez") { startActivity(Intent(this, CuentasActivity::class.java)) })
+        otras.addView(texto("O elegí de qué sitio es tu cuenta y entrá arriba:", 14f, "#C8CCD0"))
         val grupo = android.widget.RadioGroup(this)
         for (s in SITIOS.filter { it.cuenta }) grupo.addView(android.widget.RadioButton(this).apply {
             id = View.generateViewId()
@@ -196,7 +198,7 @@ class MainActivity : Activity() {
             isChecked = s.id == sitioElegido
             setOnCheckedChangeListener { _, si -> if (si) sitioElegido = s.id }
         })
-        raiz.addView(grupo)
+        otras.addView(grupo)
         val mail = campo("Mail", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
         val clave = campo("Contraseña", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         raiz.addView(mail)
@@ -206,11 +208,10 @@ class MainActivity : Activity() {
             val c = clave.text.toString()
             if (m.isEmpty() || c.isEmpty()) { decir("Falta el mail o la contraseña."); return@boton }
             decir("Entrando…")
+            if (sitioElegido == "tiempos") return@boton enSegundo({ Cuentas.entrar(this, m, c) }) { if (it.isEmpty()) adentro() else decir(it) }
             enSegundo({ nube.entrar(m, c, sitioElegido) }) {
                 Bitacora.anotar(this, "entró con ${nube.sitio.id}")
-                // Con Tiempos, el ícono abre Tiempos adentro; con otro sitio, esta pantalla.
-                if (nube.esTiempos) startActivity(Intent(this, TiemposActivity::class.java))
-                pintar()
+                pintar()   // Timón se abre adentro (arriba); con otro sitio, esta pantalla.
             }
         })
         // pizarra-17: sin esto, quien no recordaba la contraseña tenía que ir a
@@ -219,12 +220,25 @@ class MainActivity : Activity() {
             val m = mail.text.toString().trim()
             if (m.isEmpty()) { decir("Escribí tu mail arriba y tocá de nuevo."); return@boton }
             decir("Pidiendo el mail…")
-            enSegundo({ nube.restablecer(m, sitioElegido) }) {
+            // Quien usa la de Casa Verde puede no tener todavía una de Timón: se pide en las dos y alcanza con que una lo mande.
+            enSegundo({ if (sitioElegido != "tiempos") nube.restablecer(m, sitioElegido) else {
+                val fallas = listOf("casaverde", "tiempos").mapNotNull { s -> try { nube.restablecer(m, s); null } catch (e: ErrorNube) { e } }
+                if (fallas.size == 2) throw fallas[0] } }) {
                 Bitacora.anotar(this, "pidió restablecer la contraseña (${sitioElegido})")
                 decir("Te mandamos un mail a $m para elegir una contraseña nueva. Mirá también en spam.")
             }
         })
         raiz.addView(aviso)
+        raiz.addView(boton("Otras formas de entrar") { otras.visibility = if (otras.visibility == View.GONE) View.VISIBLE else View.GONE })
+        raiz.addView(otras)
+        // Pidió acceso y todavía no se lo habían dado: se mira solo, sin escribir nada.
+        val antes = Cuentas.de(this, "tiempos")
+        if (antes.estado == C_ESPERA) { decir(avisoDeEntrada(antes)); enSegundo({ Cuentas.alDia(this, "tiempos") }) { if (it.estado == C_LISTA) adentro() } }
+    }
+
+    private fun adentro() {
+        Bitacora.anotar(this, "entró con tiempos")
+        startActivity(Intent(this, TiemposActivity::class.java)); finish()
     }
 
     /* ── pizarra-14: los avisos de Claude, de todo el ecosistema ── */
@@ -241,8 +255,8 @@ class MainActivity : Activity() {
         fila.addView(boton("⟳ Traer") { traerAvisos() })
         fila.addView(boton("⚙ Configurar") { configurarAvisos() })
         fila.addView(boton("＋ Widget «Mis apps»") { ponerWidget(AppsWidget::class.java) })   // pizarra-92
-        fila.addView(boton("🔑 Entrar en todas") { startActivity(Intent(this, CuentasActivity::class.java)) })   // pizarra-95
-        fila.addView(boton("⬇ Instalar otra app") { startActivity(Intent(this, BajarActivity::class.java)) })   // pizarra-93
+        if (!nube.enSuCasa) fila.addView(boton("🔑 Entrar en todas") { startActivity(Intent(this, CuentasActivity::class.java)) })   // pizarra-95
+        if (!nube.enSuCasa) fila.addView(boton("⬇ Instalar otra app") { startActivity(Intent(this, BajarActivity::class.java)) })   // pizarra-93
         raiz.addView(fila)
         raiz.addView(texto("WhatsApp se prende o se apaga en «Mis avisos por WhatsApp» de tu sitio.", 12f, "#6F757B").apply {
             setOnClickListener { abrir(nube.sitio.panel) }
@@ -525,8 +539,8 @@ class MainActivity : Activity() {
         pizarraTitulo = titulo
         pizarraCuerpo = cuerpo
         titulo.setOnClickListener { pizarraAbierta = !pizarraAbierta; pintarPliegue() }
-        raiz.addView(titulo)
-        raiz.addView(cuerpo)
+        if (!nube.enSuCasa) { raiz.addView(titulo); raiz.addView(cuerpo) }   // pizarra-102: en su casa, el widget es «Hoy»
+        else raiz.addView(boton("＋ Widget «Hoy»") { ponerWidget(HoyWidget::class.java) })
         pintarPliegue()
         // pizarra-101: quien tiene su casa aparte no ve nada que lea su teléfono ni que pida un permiso especial.
         if (!nube.enSuCasa) { pintarBodega(); pintarCasaVerde(); pintarLuces(); pintarEnlace() }

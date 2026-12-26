@@ -108,6 +108,53 @@ class CuentasTest {
         assertEquals(C_LISTA, motor.revisar(cuenta("bandomaps")!!, s).estado)
     }
 
+    /** pizarra-102: cada base contesta por su lado (Timón y Casa Verde no comparten cuentas). */
+    private class Varias(val bases: Map<String, Base>) : RedCuentas {
+        override fun post(c: Cuenta, url: String, cuerpo: String, tipo: String, token: String?) = bases.getValue(c.id).post(c, url, cuerpo, tipo, token)
+        override fun leer(c: Cuenta, ruta: String, token: String) = bases.getValue(c.id).leer(c, ruta, token)
+    }
+    private val invitacion = JSONObject("""{"fields":{"nombre":{"stringValue":"Ese"},"con":{"mapValue":{"fields":{"m":{"stringValue":"Eme"}}}},"hasta":{"timestampValue":"2027-01-31T00:00:00Z"}}}""")
+    private fun entrar(t: Base, v: Base) = MotorCuentas(Varias(mapOf("tiempos" to t, "casaverde" to v))) { 1_790_000_000_000 }.entrar("A@b.co", "secreta")
+
+    @Test fun conLaCuentaDeCasaVerdeYLaInvitacionEntraDerecho() {
+        val v = Base(mutableMapOf("A@b.co" to "secreta"), mutableMapOf("usuarios/u1" to ficha(true))); val t = Base(docs = mutableMapOf("invitados/a%40b.co" to invitacion))
+        val r = entrar(t, v)
+        assertEquals(listOf(C_LISTA, C_LISTA), r.values.map { it.estado }); assertEquals("", avisoDeEntrada(r["tiempos"]!!))
+        val f = t.escrito.single().getJSONObject("update"); assertTrue(f.getString("name").endsWith("/casas/u1"))
+        assertEquals(setOf("nombre", "con", "email", "creadoEn"), f.getJSONObject("fields").keys().asSequence().toSet())
+        assertEquals("a@b.co", f.getJSONObject("fields").getJSONObject("email").getString("stringValue")); assertEquals("Ese", f.getJSONObject("fields").getJSONObject("nombre").getString("stringValue"))
+        assertTrue("en Casa Verde no se escribe nada", v.escrito.isEmpty())
+    }
+
+    @Test fun sinInvitacionQuedaElPedido_ySinCuentaNoSeCreaNada() {
+        val v = Base(mutableMapOf("A@b.co" to "secreta"), mutableMapOf("usuarios/u1" to ficha(true))); val t = Base()
+        assertEquals(C_ESPERA, entrar(t, v)["tiempos"]!!.estado); assertTrue(t.escrito.single().getJSONObject("update").getString("name").endsWith("/solicitudes/u1"))
+        val nadie = Base(); val r = entrar(nadie, Base()); assertEquals(C_FALTA, r["tiempos"]!!.estado); assertFalse("signUp" in nadie.hecho); assertTrue(avisoDeEntrada(r["tiempos"]!!).contains("no son"))
+        val otra = entrar(Base(mutableMapOf("A@b.co" to "vieja")), Base(mutableMapOf("A@b.co" to "secreta"), mutableMapOf("usuarios/u1" to ficha(true))))
+        assertTrue(avisoDeEntrada(otra["tiempos"]!!).contains("otra contraseña"))
+        val duda = Base(mutableMapOf("A@b.co" to "secreta"), dejaPedir = false).apply { docs["invitados/a%40b.co"] = invitacion }
+        assertEquals("la invitación venció: no entra", C_SIN_PEDIDO, entrar(duda, Base())["tiempos"]!!.estado)
+    }
+
+    @Test fun laEntradaDejaLasDosSesionesYAUnoDeLaFamiliaTambienLoDeLosChicos() {
+        fun b(vararg d: Pair<String, JSONObject>) = Base(mutableMapOf("a@b.co" to "secreta"), mutableMapOf(*d))
+        val chicos = listOf(b("usuarios/u1" to ficha(true)), b("usuarios/u1" to ficha(true)))
+        fun red(t: Base) = Varias(mapOf("tiempos" to t, "casaverde" to b("usuarios/u1" to ficha(true)), "escuela" to chicos[0], "casapuntos" to chicos[1]))
+        try {
+            Cuentas.red = red(b("casas/u1" to JSONObject("""{"fields":{}}"""))); assertEquals("", Cuentas.entrar(c, "a@b.co", "secreta"))
+            assertTrue(Nube(c).conSesion && Nube(c).esTiempos); assertTrue(CuentaCasaVerde(c).conSesion); assertTrue("a quien tiene su casa no se le prueba nada de los chicos", chicos.all { it.hecho.isEmpty() })
+            assertEquals(2, Cuentas.paraLaPagina(c, DESTINOS_TIMON, 0).first.length())
+            Cuentas.red = red(b("miembros/u1" to JSONObject("""{"fields":{}}"""))); assertEquals("", Cuentas.entrar(c, "a@b.co", "secreta")); assertEquals(C_LISTA, Cuentas.de(c, "escuela").estado)
+        } finally { Cuentas.red = RedDeVerdad }
+    }
+
+    @Test fun laEntradaEsMailYContrasena_yLoDemasQuedaPlegado() {
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get(); val t = textos(a.window.decorView)
+        assertTrue(t.toString(), t.containsAll(listOf("Entrar", "Olvidé la contraseña", "Otras formas de entrar")))
+        fun ver(v: View): List<String> = if (v.visibility != View.VISIBLE) emptyList() else if (v is ViewGroup) (0 until v.childCount).flatMap { ver(v.getChildAt(it)) } else if (v is TextView) listOf(v.text.toString()) else emptyList()
+        assertFalse(ver(a.window.decorView).any { it.contains("Entrar en todas") || it.contains("CasaYourte") })
+    }
+
     @Test fun laContrasenaNoQuedaEnNingunLado() {
         Cuentas.poner(c, "remate", conectar(Base(mutableMapOf("a@b.co" to "secreta"), mutableMapOf("usuarios/u1" to ficha(true)))))
         val dir = File(c.applicationInfo.dataDir, "shared_prefs")

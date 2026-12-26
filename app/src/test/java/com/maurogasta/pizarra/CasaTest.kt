@@ -79,6 +79,7 @@ class CasaTest {
         val nuestro = textos(org.robolectric.Robolectric.buildActivity(MainActivity::class.java).setup().get().window.decorView)
         for (t in listOf("Enlace cerca", "Luces de remate")) { assertTrue(t, nuestro.contains(t)); assertFalse(t, suyo.contains(t)) }
         assertFalse("ni el lector de notificaciones", suyo.contains("bodega", ignoreCase = true) || suyo.contains("Facebook"))
+        assertFalse("sin lo que no usa", suyo.contains("Entrar en todas") || suyo.contains("Instalar otra app")); assertTrue(suyo.contains("Widget «Hoy»"))
         assertTrue("sí sus alarmas", suyo.contains("Alarmas y recordatorios"))
     }
 

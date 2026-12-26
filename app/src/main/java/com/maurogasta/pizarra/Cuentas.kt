@@ -10,7 +10,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Cuentas.kt — Un solo registro para todas las apps de «Mis apps». Sello: pizarra-95
+// Cuentas.kt — Un solo registro para todas las apps de «Mis apps». Sello: pizarra-102
 //
 // Mauro, 24-dic-2026: «Todas las apps que se cargan en el widget es el widget que las loguea haciendo el
 // registro una sola vez. Los usuarios que no estén generados hace la solicitud y queda para ser aprobados, si es
@@ -123,6 +123,14 @@ fun avisoParaLaApp(nombre: String, s: Sesion): String = when (s.estado) {
     else -> ""
 }
 
+/** pizarra-102: qué se le dice a quien quiso entrar a Timón y todavía no puede; vacío = entró. */
+fun avisoDeEntrada(t: Sesion): String = when (t.estado) {
+    C_LISTA -> ""
+    C_FALTA -> "El mail o la contraseña no son. Son los mismos de Casa Verde."
+    C_CLAVE -> "Tu cuenta de Timón tiene otra contraseña. Tocá «Olvidé la contraseña» y poné la misma que en Casa Verde."
+    else -> avisoParaLaApp("Timón", t)
+}
+
 /** El dibujito delante del nombre, en el widget. */
 fun marcaDeEstado(estado: String): String = when (estado) { C_ESPERA, C_SIN_PEDIDO -> "⏳ "; C_MAIL, C_INVITADA -> "✉ "; C_CLAVE -> "🔑 "; else -> "" }
 
@@ -152,6 +160,13 @@ fun cuerpoFichaBandoMaps(c: Cuenta, uid: String, mail: String, nombre: String, d
             .put("nombre", txt(nombre.take(60))).put("mail", txt(mail.lowercase())).put("rol", txt("alumno"))
             .put("activo", JSONObject().put("booleanValue", false)).put("pidio", txt(if (docente) "docente" else "alumno"))
             .put("creado", JSONObject().put("integerValue", ahora.toString()))))
+        .put("currentDocument", JSONObject().put("exists", false))))
+
+/** pizarra-102: quien Mauro invitó abre SU Timón al entrar (reglas v32 de Tiempos): el nombre y los contactos, tal cual los de la invitación. */
+fun cuerpoCasaPropia(c: Cuenta, uid: String, mail: String, invitacion: JSONObject, ahora: String): JSONObject =
+    JSONObject().put("writes", JSONArray().put(JSONObject()
+        .put("update", JSONObject().put("name", "${c.docs}/casas/$uid").put("fields", JSONObject()
+            .put("nombre", invitacion.getJSONObject("nombre")).put("con", invitacion.getJSONObject("con")).put("email", txt(mail)).put("creadoEn", txt(ahora))))
         .put("currentDocument", JSONObject().put("exists", false))))
 
 /** El usuario tal como lo guarda el SDK web de Firebase (`user.toJSON()`): lo que la página encuentra al abrir. */
@@ -269,7 +284,29 @@ class MotorCuentas(private val red: RedCuentas, private val ahora: () -> Long = 
             if (inv != null) return quien.copy(estado = C_INVITADA, refresh = t.refresh)
             return guardarPedido(c, quien.copy(refresh = t.refresh), t) { cuerpoFichaBandoMaps(c, s.uid, s.mail, nombreDe(s), docente, ahora()) }
         }
+        if (c.pedido == "timon" && abrirSuCasa(c, quien, t)) return quien.copy(estado = C_LISTA)
         return guardarPedido(c, quien, t) { cuerpoSolicitud(c, s.uid, s.mail, nombreDe(s), java.time.Instant.ofEpochMilli(ahora()).toString()) }
+    }
+
+    private fun abrirSuCasa(c: Cuenta, s: Sesion, t: Token): Boolean = try {
+        val mail = s.mail.lowercase()
+        val inv = red.leer(c, "invitados/" + URLEncoder.encode(mail, "UTF-8"), t.id)?.optJSONObject("fields")
+        if (inv == null) false else {
+            red.post(c, "https://firestore.googleapis.com/v1/${c.docs}:commit", cuerpoCasaPropia(c, s.uid, mail, inv, java.time.Instant.ofEpochMilli(ahora()).toString()).toString(), token = t.id)
+            true
+        }
+    } catch (e: ErrorCuenta) { if (e.codigo == "SIN_RED") throw e; false }   // venció o faltan las reglas: queda el pedido, como siempre
+
+    /**
+     * pizarra-102 (Mauro, 26-dic: «tiene que ser simple e intuitiva»): la entrada de todos. Un mail y una contraseña abren Timón y Casa Verde;
+     * a quien tiene cuenta en Casa Verde y no en Timón, se le hace con la misma. Nunca crea una para quien no tiene ninguna.
+     */
+    fun entrar(mail: String, clave: String): Map<String, Sesion> {
+        val t = cuenta("tiempos")!!; val v = cuenta("casaverde")!!
+        val cv = try { conectar(v, mail, clave, "", false) } catch (e: ErrorCuenta) { if (e.codigo == "SIN_RED") throw e; Sesion(C_NADA, mail) }
+        var ti = conectar(t, mail, clave, "", false)
+        if (ti.estado == C_FALTA && cv.estado == C_LISTA) ti = conectar(t, mail, clave, "", true)
+        return mapOf("tiempos" to ti, "casaverde" to cv)
     }
 
     fun mandarConfirmacion(c: Cuenta, idToken: String) {
@@ -329,6 +366,19 @@ object Cuentas {
             "casaverde" -> enPrefs("casaverde")
             "remate" -> enPrefs("luces")
         }
+    }
+
+    /** pizarra-102: la entrada simple. Devuelve lo que hay que decir, o vacío si ya entró. Corre en un hilo. */
+    fun entrar(c: Context, mail: String, clave: String): String {
+        val r = MotorCuentas(red).entrar(mail, clave)
+        for ((id, s) in r) if (s.refresh.isNotEmpty() || s.estado == C_CLAVE) poner(c, id, s)
+        val t = r.getValue("tiempos")
+        // A la familia, además, la escuela y Casa de Puntos (si usan la misma contraseña; no se crea nada). A quien tiene su propia casa, no.
+        if (t.estado == C_LISTA && red.leer(cuenta("tiempos")!!, "miembros/${t.uid}", MotorCuentas(red).token(cuenta("tiempos")!!, t.refresh).id) != null)
+            for (id in listOf("escuela", "casapuntos")) try {
+                MotorCuentas(red).conectar(cuenta(id)!!, mail, clave, "", false).let { if (it.refresh.isNotEmpty()) poner(c, id, it) }
+            } catch (e: ErrorCuenta) { /* se completa en Más → Conexiones */ }
+        return avisoDeEntrada(t)
     }
 
     /** Quien no es de Timón entra a esta app con la primera de sus cuentas que la app conoce. */

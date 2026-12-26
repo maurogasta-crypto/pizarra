@@ -19,7 +19,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TiemposActivity.kt — Tiempos ADENTRO de la app. Sello: pizarra-95
+// TiemposActivity.kt — Tiempos ADENTRO de la app. Sello: pizarra-102
 //
 // pizarra-14 (tiempos:V10): la Pizarra es de todo el equipo. Sin cuenta, o con
 // una de otro sitio, el ícono abre la pantalla de la app (entrar y los avisos):
@@ -101,6 +101,34 @@ class TiemposActivity : Activity() {
         setContentView(marco)
         if (estado != null) web.restoreState(estado)
         if (web.url == null && !ponerCuentas(urlPedida(intent))) web.loadUrl(urlPedida(intent))
+        // pizarra-102: antes esto sólo lo hacía la pantalla de ajustes, y quien entra por el ícono puede no abrirla nunca.
+        Buzon.crearCanales(this)
+        Alarmas.asegurarTrabajo(this)
+        if (estado == null) prepararTelefono()
+    }
+
+    /** La primera vez: que las notificaciones suenen y, a quien tiene su propia casa, el widget «Hoy» en la pantalla de inicio. Una vez cada cosa; los dos
+     *  carteles son los de Android y se puede decir que no. Ningún permiso especial. */
+    private fun prepararTelefono() {
+        val p = getSharedPreferences("primera_vez", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= 33 && !p.getBoolean("avisos", false) && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            p.edit().putBoolean("avisos", true).apply()
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), PEDIDO_AVISOS)
+        } else ofrecerWidget()
+    }
+    private fun ofrecerWidget() {
+        val p = getSharedPreferences("primera_vez", MODE_PRIVATE)
+        if (p.getBoolean("widget", false)) return
+        kotlin.concurrent.thread {
+            val suya = try { Nube(this).averiguarCasa() } catch (e: Throwable) { false }
+            if (suya) runOnUiThread {
+                val m = getSystemService(android.appwidget.AppWidgetManager::class.java)
+                if (isFinishing || m == null) return@runOnUiThread
+                p.edit().putBoolean("widget", true).apply()
+                val cual = android.content.ComponentName(this, HoyWidget::class.java)
+                if (m.isRequestPinAppWidgetSupported && m.getAppWidgetIds(cual).isEmpty()) m.requestPinAppWidget(cual, null, null)
+            }
+        }
     }
 
     /** pizarra-95: lo que se registró en «Entrar en todas» también vale adentro de Timón (y para Casa Verde, la escuela y Puntos). Una vez cada sesión. */
@@ -149,6 +177,7 @@ class TiemposActivity : Activity() {
 
     override fun onRequestPermissionsResult(pedido: Int, permisos: Array<out String>, resultados: IntArray) {
         super.onRequestPermissionsResult(pedido, permisos, resultados)
+        if (pedido == PEDIDO_AVISOS) return ofrecerWidget()
         if (pedido != PEDIDO_UBICACION) return
         val (origen, cb) = ubicacion ?: return
         ubicacion = null
@@ -174,5 +203,5 @@ class TiemposActivity : Activity() {
 
     override fun onSaveInstanceState(s: Bundle) { super.onSaveInstanceState(s); if (::web.isInitialized) web.saveState(s) }
 
-    companion object { private const val PEDIDO_ARCHIVO = 41; private const val PEDIDO_UBICACION = 42 }
+    companion object { private const val PEDIDO_ARCHIVO = 41; private const val PEDIDO_UBICACION = 42; private const val PEDIDO_AVISOS = 43 }
 }
