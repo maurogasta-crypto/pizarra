@@ -131,7 +131,7 @@ object Salud {
             val ahora = System.currentTimeMillis()
             if (!ya && ahora - p.getLong("subido", 0L) < SALUD_CADA_MS) return
             val n = Nube(c)
-            if (!n.conSesion || !n.esTiempos) return
+            if (!n.conSesion || !n.esTiempos || n.enSuCasa) return   // pizarra-101: el estado del teléfono de quien no es de la familia no se mira
             val yo = n.uid ?: return
             val tel = nombreDelTelefono(c)
             val ms = with(Charla) { c.mensajesGuardados }

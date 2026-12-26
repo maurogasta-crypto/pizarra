@@ -44,7 +44,7 @@ class AgregarActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding((20 * d).toInt(), (16 * d).toInt(), (20 * d).toInt(), (12 * d).toInt())
         }
-        caja.addView(TextView(this).apply { text = "Agregar a la pizarra"; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        caja.addView(TextView(this).apply { text = "Agregar una tarea"; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
         campo = EditText(this).apply {
             hint = "Qué hay que hacer"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
@@ -77,7 +77,7 @@ class AgregarActivity : Activity() {
             runOnUiThread {
                 boton.isEnabled = true
                 if (error == null) {
-                    dice.text = "✓ «$titulo» está en tu pizarra. Podés agregar otra."
+                    dice.text = "✓ «$titulo» ya está en Hoy. Podés agregar otra."
                     campo.setText("")
                     // En el widget en el acto; después, lo que diga la base.
                     val cache = Cache(this)
@@ -85,6 +85,7 @@ class AgregarActivity : Activity() {
                         .sortedWith(compareBy<Fila>({ it.hecho }, { it.texto.lowercase() }))
                     PizarraWidget.dibujar(this)
                     PizarraWidget.actualizarDesdeLaRed(this, null)
+                    HoyWidget.actualizar(this, null)
                 } else dice.text = "No se agregó: $error. Probá de nuevo."
             }
         }

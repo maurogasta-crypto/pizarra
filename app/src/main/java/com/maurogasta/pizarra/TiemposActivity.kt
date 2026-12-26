@@ -73,7 +73,7 @@ class TiemposActivity : Activity() {
             settings.setGeolocationEnabled(true)
             webChromeClient = object : WebChromeClient() {
                 override fun onGeolocationPermissionsShowPrompt(origen: String, cb: GeolocationPermissions.Callback) {
-                    if (!esDeTiempos(origen) && !TIEMPOS_URL.startsWith(origen)) { cb.invoke(origen, false, false); return }
+                    if (Nube(this@TiemposActivity).enSuCasa || !esDeTiempos(origen) && !TIEMPOS_URL.startsWith(origen)) { cb.invoke(origen, false, false); return }
                     if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                         cb.invoke(origen, true, false); return
                     }

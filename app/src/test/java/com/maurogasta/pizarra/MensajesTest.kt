@@ -20,7 +20,7 @@ class MensajesTest {
         assertEquals(false, w.getJSONObject("currentDocument").getBoolean("exists"))
         val r = java.io.File("../../tiempos/firestore.rules")
         if (!r.exists()) return
-        val bloque = r.readText().substringAfter("match /mensajes/{id}").substringBefore("\n    }")
+        val bloque = r.readText().substringAfter("\n    match /mensajes/{id}").substringBefore("\n    }")
         for (k in f.keys().asSequence() + "creadoEn") assertTrue("la regla no nombra «$k»", bloque.contains("'$k'"))
     }
 

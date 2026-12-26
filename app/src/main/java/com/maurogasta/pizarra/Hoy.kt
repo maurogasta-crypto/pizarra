@@ -22,7 +22,7 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Hoy.kt — El widget «Hoy» de Timón. Sello: pizarra-84
+// Hoy.kt — El widget «Hoy» de Timón. Sello: pizarra-101 (＋ y $)
 //
 // Plan «Timón», etapa 5 (17-nov-2026, Mauro: «que todo diga Timón, avanzá con
 // la etapa siguiente»). Es el widget del prototipo que Mauro aprobó el 16-nov,
@@ -214,6 +214,12 @@ class HoyWidget : AppWidgetProvider() {
                     Intent(contexto, HoyWidget::class.java).setAction(ACCION_HOY),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 v.setOnClickPendingIntent(R.id.titulo_hoy, abrir)
+                // pizarra-101 (Mauro, 26-dic: revisar los widgets): lo que se usa todos los días, en el principal. ＋ una tarea, $ un gasto.
+                v.setOnClickPendingIntent(R.id.agregar_hoy, PendingIntent.getActivity(contexto, 33,
+                    Intent(contexto, AgregarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                v.setOnClickPendingIntent(R.id.gasto_hoy, PendingIntent.getActivity(contexto, 34, intentAbrir(contexto, conSesion, urlGasto()),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 v.setOnClickPendingIntent(R.id.vacia_hoy, abrir)
                 // Una sola plantilla para todos los renglones (MUTABLE: el renglón
                 // le agrega qué se tocó). Va a ToqueActivity, que tilda o abre.

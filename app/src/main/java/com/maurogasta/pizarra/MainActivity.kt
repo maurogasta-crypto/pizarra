@@ -111,7 +111,7 @@ class MainActivity : Activity() {
     /* pizarra-3: si la vez anterior se cerró o se trabó, se manda a Tiempos. */
     private fun mandarPendiente() {
         val p = Bitacora.pendiente(this) ?: return
-        if (!nube.conSesion) return
+        if (!nube.conSesion || nube.enSuCasa) return   // pizarra-101: del teléfono de quien no es de la familia no sale nada solo (queda el botón)
         thread {
             val ok = try { nube.mandarFalla(p, "no-anda"); true } catch (e: Throwable) {
                 Bitacora.anotar(this, "no se pudo mandar la falla: ${e.message}"); false }
@@ -175,7 +175,8 @@ class MainActivity : Activity() {
         aviso = texto("", 13f, "#9AA0A6")
         when {
             !nube.conSesion -> pintarEntrada()
-            nube.esTiempos -> { pintarAvisos(); pintarEleccion() }
+            nube.esTiempos -> { pintarAvisos(); pintarEleccion(); val antes = nube.enSuCasa
+                thread { val ahora = try { nube.averiguarCasa() } catch (e: Throwable) { antes }; if (ahora != antes) runOnUiThread { pintar() } } }
             else -> { pintarAvisos(); pintarEnlace(); pintarCuenta() }
         }
     }
@@ -527,10 +528,8 @@ class MainActivity : Activity() {
         raiz.addView(titulo)
         raiz.addView(cuerpo)
         pintarPliegue()
-        pintarBodega()
-        pintarCasaVerde()
-        pintarLuces()
-        pintarEnlace()
+        // pizarra-101: quien tiene su casa aparte no ve nada que lea su teléfono ni que pida un permiso especial.
+        if (!nube.enSuCasa) { pintarBodega(); pintarCasaVerde(); pintarLuces(); pintarEnlace() }
         raiz.addView(texto("Entraste como ${nube.mail ?: "—"} · $SELLO", 12f, "#6F757B"))
         raiz.addView(boton("🩺 Mandar diagnóstico a Claude") { mandarDiagnostico() })
         raiz.addView(boton("Salir") {

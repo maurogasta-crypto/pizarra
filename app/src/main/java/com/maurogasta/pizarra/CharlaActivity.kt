@@ -212,7 +212,8 @@ class CharlaActivity : Activity() {
         dejarLaCharla(); pantalla = "lista"; clave = ""; directo = false
         encabezar("Mensajes", "", null, derecha = listOf(icono(R.drawable.ic_puntos, "Ajustes de mensajes", t.enCabecera) { irAAjustes() }))
         pie.removeAllViews()
-        pie.addView(texto(AVISO_CLAUDE_LEE, 13f, t.gris).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(8), dp(16), dp(14)) })
+        if (Nube(this).enSuCasa) pie.addView(texto(AVISO_CHARLA_DE_CASA, 13f, t.gris).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(8), dp(16), dp(14)) })
+        else pie.addView(texto(AVISO_CLAUDE_LEE, 13f, t.gris).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(8), dp(16), dp(14)) })
         pintado = ""; pintar(); scroll.scrollTo(0, 0)
     }
 
@@ -222,7 +223,7 @@ class CharlaActivity : Activity() {
         if (!cambio("lista|$estado|${LocalDate.now()}|" + cs.joinToString { it.clave + it.nombre + it.sinLeer + it.ultimo?.id })) return
         lista.removeAllViews()
         if (estado.isNotEmpty()) lista.addView(texto(estado, 14f, t.mal).apply { setPadding(dp(4), 0, dp(4), dp(10)) })
-        if (cs.isEmpty()) { lista.addView(texto("Buscando a tu familia…", 16f, t.gris).apply { setPadding(dp(4), dp(8), dp(4), 0) }); return }
+        if (cs.isEmpty()) { lista.addView(texto(if (Nube(this).enSuCasa) "Todavía no hay con quién hablar." else "Buscando a tu familia…", 16f, t.gris).apply { setPadding(dp(4), dp(8), dp(4), 0) }); return }
         val caja = caja()
         cs.forEachIndexed { k, c ->
             if (k > 0) caja.addView(View(this).apply { setBackgroundColor(t.linea) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { marginStart = dp(60) })
@@ -253,7 +254,7 @@ class CharlaActivity : Activity() {
         val c = Charla.charlas(this).firstOrNull { it.clave == k } ?: run { irALista(); return }
         val yo = Nube(this).uid.orEmpty()
         val derecha = mutableListOf<View>()
-        if (!c.esClaude && Congelado.llamadas(this)) derecha.add(icono(R.drawable.ic_llamar, "Llamar a ${c.nombre}", t.enCabecera) {
+        if (!c.esClaude && !soloTexto(k) && Congelado.llamadas(this)) derecha.add(icono(R.drawable.ic_llamar, "Llamar a ${c.nombre}", t.enCabecera) {
             startActivity(Intent(this, LlamadaActivity::class.java).putExtra("para", k).putExtra("nombre", c.nombre)) })
         derecha.add(icono(R.drawable.ic_puntos, "Más", t.enCabecera) { menu(it, c) })
         encabezar(c.nombre, when { c.esClaude -> "Lo lee en su revisión, no al instante"; c.uid == yo -> "Lo que mandes llega a todos"; else -> "" },
@@ -269,9 +270,11 @@ class CharlaActivity : Activity() {
         cancelarGrabacion(); campo = null; dice = null; Charla.enPantalla = ""
     }
 
+    private fun soloTexto(k: String) = Nube(this).charlaDeCasa(k)
+
     private fun menu(desde: View, c: Conversacion) {
         val p = PopupMenu(this, desde)
-        if (!c.esClaude) p.menu.add("Hablar con el handy").setOnMenuItemClickListener {
+        if (!c.esClaude && !soloTexto(c.clave)) p.menu.add("Hablar con el handy").setOnMenuItemClickListener {
             startActivity(Intent(this, RadioActivity::class.java).putExtra("clave", c.clave).putExtra("nombre", c.nombre)); true }
         p.menu.add("Ajustes de mensajes").setOnMenuItemClickListener { irAAjustes(); true }
         p.show()
@@ -283,9 +286,11 @@ class CharlaActivity : Activity() {
         dice = texto("", 14f, t.gris).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(4), dp(16), dp(2)); visibility = View.GONE
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         pie.addView(dice)
-        pie.addView(texto(AVISO_CLAUDE_LEE, 12f, t.gris).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(4), dp(12), dp(4)) })
+        val puroTexto = soloTexto(c.clave)   // pizarra-101: con quien tiene su casa aparte
+        if (puroTexto) pie.addView(texto(AVISO_CHARLA_DE_CASA, 12f, t.gris).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(4), dp(12), dp(4)) })
+        else pie.addView(texto(AVISO_CLAUDE_LEE, 12f, t.gris).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(4), dp(12), dp(4)) })
         val barra = LinearLayout(this).apply { gravity = Gravity.BOTTOM; setPadding(dp(8), dp(2), dp(8), dp(10)) }
-        barra.addView(icono(R.drawable.ic_clip, "Mandar una foto o un documento", t.acento) { elegirArchivo() })
+        if (!puroTexto) barra.addView(icono(R.drawable.ic_clip, "Mandar una foto o un documento", t.acento) { elegirArchivo() })
         val e = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
             hint = "Escribí un mensaje"; textSize = 17f; maxLines = 5; minHeight = dp(48); setTextColor(t.texto); setHintTextColor(t.gris)
@@ -294,9 +299,9 @@ class CharlaActivity : Activity() {
         }
         campo = e
         barra.addView(e, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
-        val accion = icono(R.drawable.ic_microfono, "", t.enAmbar) { if (e.text.isBlank()) grabar() else mandar(e.text.toString()) }
+        val accion = icono(R.drawable.ic_microfono, "", t.enAmbar) { if (e.text.isNotBlank()) mandar(e.text.toString()) else if (!puroTexto) grabar() }
         accion.background = redondo(t.ambar, 24)
-        fun pintarAccion() { val hay = e.text.isNotBlank()
+        fun pintarAccion() { val hay = puroTexto || e.text.isNotBlank()
             accion.setImageResource(if (hay) R.drawable.ic_mandar else R.drawable.ic_microfono); accion.contentDescription = if (hay) "Mandar" else "Grabar un mensaje de voz" }
         pintarAccion()
         e.addTextChangedListener(object : TextWatcher {
@@ -462,6 +467,7 @@ class CharlaActivity : Activity() {
         tel.addView(fila)
         tel.addView(nota("El nombre sirve para reconocerlo cuando usás más de uno. Los mensajes llegan a todos tus teléfonos."))
         lista.addView(tel)
+        if (Nube(this).enSuCasa) { lista.addView(texto(AVISO_CHARLA_DE_CASA, 14f, t.gris).apply { setPadding(dp(4), 0, dp(4), dp(16)) }); return }
 
         val audios = caja()
         audios.addView(llave("Que los audios suenen al llegar", Handy.soloActivado(this)) { Handy.elegirSolo(this, it) })

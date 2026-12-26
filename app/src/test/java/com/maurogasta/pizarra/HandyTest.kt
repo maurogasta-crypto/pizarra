@@ -36,7 +36,7 @@ class HandyTest {
         assertEquals("🎙 Mensaje de voz (0:12)", f.getJSONObject("texto").getString("stringValue"))
         val r = java.io.File("../../tiempos/firestore.rules")
         if (!r.exists()) return
-        val b = r.readText().substringAfter("match /mensajes/{id}").substringBefore("\n    }")
+        val b = r.readText().substringAfter("\n    match /mensajes/{id}").substringBefore("\n    }")
         assertTrue(b.contains("'audio'") && b.contains("'dur'"))
     }
 

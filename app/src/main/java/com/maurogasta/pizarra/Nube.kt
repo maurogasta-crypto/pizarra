@@ -38,7 +38,7 @@ const val CLAVE_WEB = "AIzaSyAjf8dxZMljfPDRcbyrUIkP0p_y0lNoCyI"
 // que viene de ahí. No abre nada: es la misma dirección pública del sitio.
 private const val REFERER = "https://maurogasta-crypto.github.io/tiempos/"
 
-class ErrorNube(mensaje: String, val sinSesion: Boolean = false) : Exception(mensaje)
+class ErrorNube(mensaje: String, val sinSesion: Boolean = false, val codigo: Int = 0) : Exception(mensaje)
 
 class Nube(contexto: Context) {
     companion object {
@@ -73,6 +73,7 @@ class Nube(contexto: Context) {
             .putString("refresh", j.getString("refreshToken"))
             .putString("uid", j.getString("localId"))
             .putString("mail", mail)
+            .remove("casa").remove("casas").remove("casasVisto").remove("nombre")   // pizarra-101: son de la cuenta de antes
             .apply()
         idToken = j.getString("idToken")
         vence = System.currentTimeMillis() + 50 * 60 * 1000
@@ -138,15 +139,37 @@ class Nube(contexto: Context) {
     /** pizarra-40: los mensajes de la charla de Tiempos, los más nuevos primero. */
     fun mensajes(desde: String = ""): List<Mensaje> {
         deTiempos()
-        return mensajesDeConsulta(JSONArray(pedir("https://firestore.googleapis.com/v1/$BASE_DOCS:runQuery",
+        val mios = mensajesDeConsulta(JSONArray(pedir("https://firestore.googleapis.com/v1/$BASE_DOCS:runQuery",
             consultaMensajes(desde = desde).toString(), "application/json", token())))
+        if (enSuCasa) return mios
+        // pizarra-101: y la charla con cada persona que tiene su casa aparte (una lectura por persona si no hay nada nuevo). Si una falla, falla todo: así no se saltea nada.
+        return mios + casasAparte().keys.flatMap { e -> mensajesDeConsulta(JSONArray(pedir("$FS$BASE_DOCS/casas/$e:runQuery", consultaMensajes(desde = desde).toString(), "application/json", token()))) }
     }
 
     /** pizarra-94: las personas de la familia (uid → nombre), para poder escribirles aunque nunca hayan escrito. Una lectura por persona. */
     fun personas(): Map<String, String> {
         deTiempos()
-        return personasDeConsulta(JSONArray(pedir("https://firestore.googleapis.com/v1/$BASE_DOCS:runQuery", consultaPersonas().toString(), "application/json", token())))
+        val familia = personasDeConsulta(JSONArray(pedir("https://firestore.googleapis.com/v1/$BASE_DOCS:runQuery", consultaPersonas().toString(), "application/json", token())))
+        return if (enSuCasa) contactosDeFicha(ficha("casas/$uid", token())) else familia + casasAparte()
     }
+
+    /** pizarra-101: ¿entró alguien con su propia casa? Con lo que ya se sabe, sin red. */
+    val enSuCasa: Boolean get() = esTiempos && !prefs.getString("casa", "").isNullOrEmpty()
+    /** Lo mismo, preguntándolo si todavía no se sabe (en un hilo). */
+    fun averiguarCasa(): Boolean { if (conSesion && esTiempos && prefs.getString("casa", null) == null) mirarCasa(token()); return enSuCasa }
+
+    /** Quiénes tienen su casa aparte (uid → nombre), para la familia. Se vuelve a mirar cada hora; sin las reglas v31, nadie. */
+    private fun casasAparte(): Map<String, String> {
+        val ahora = System.currentTimeMillis()
+        if (ahora - prefs.getLong("casasVisto", 0) > 3_600_000L) try {
+            val l = personasDeConsulta(JSONArray(pedir("$FS$BASE_DOCS:runQuery", consultaCasas().toString(), "application/json", token())))
+            prefs.edit().putString("casas", JSONObject(l).toString()).putLong("casasVisto", ahora).apply()
+        } catch (e: ErrorNube) { if (e.codigo == 403) prefs.edit().putLong("casasVisto", ahora).apply() }
+        return casasGuardadas()
+    }
+    private fun casasGuardadas(): Map<String, String> = try { JSONObject(prefs.getString("casas", "{}") ?: "{}").let { j -> j.keys().asSequence().associateWith { j.optString(it) } } } catch (e: Exception) { emptyMap() }
+    /** Con esa persona se habla sólo por texto, y Claude no lo lee. */
+    fun charlaDeCasa(clave: String): Boolean = enSuCasa || clave.substringBefore('|') in casasGuardadas()
 
     /**
      * pizarra-77: cuándo limpió la charla el gestor de Claude (`familia/charla.limpiadoEn`, lo escribe
@@ -175,7 +198,7 @@ class Nube(contexto: Context) {
     /** pizarra-62: un mensaje de VOZ. Primero el audio (`audios/`), después el mensaje que lo nombra. */
     fun mandarAudio(datos: ByteArray, dur: Int, tipo: String, dispositivo: String, para: String = "", handy: Boolean = false): String {
         if (Nube.sinRed) throw ErrorNube("Sin conexión (banco de pruebas).")
-        val yo = deTiempos()
+        val yo = deTiempos(); if (charlaDeCasa(para)) throw ErrorNube(SOLO_TEXTO)
         val id = idNuevo()
         commit(cuerpoAudio(BASE_DOCS, id, yo, datos, dur, tipo))
         commit(cuerpoMensaje(BASE_DOCS, idNuevo(), yo, miNombre(), dispositivo, if (handy) textoDeHandy(dur) else textoDeAudio(dur), para, id, dur, handy = handy))
@@ -187,7 +210,7 @@ class Nube(contexto: Context) {
     /** Primero las partes, después el mensaje que las nombra. Devuelve el id del archivo. */
     fun mandarArchivo(partes: List<ByteArray>, nombre: String, tipo: String, tam: Long, dispositivo: String, para: String = ""): String {
         if (Nube.sinRed) throw ErrorNube("Sin conexión (banco de pruebas).")
-        val yo = deTiempos(); val id = idNuevo()
+        val yo = deTiempos(); val id = idNuevo(); if (charlaDeCasa(para)) throw ErrorNube(SOLO_TEXTO)
         partes.forEachIndexed { n, b -> commit(cuerpoParte(BASE_DOCS, id, n, partes.size, yo, b, nombre, tipo)) }
         commit(cuerpoMensaje(BASE_DOCS, idNuevo(), yo, miNombre(), dispositivo, textoDeArchivo(nombre, tipo, tam), para,
             archivo = id, nombreArchivo = nombre, partes = partes.size))
@@ -295,18 +318,36 @@ class Nube(contexto: Context) {
         commit(JSONObject().put("writes", JSONArray().apply { ids.forEach { put(JSONObject().put("delete", "$BASE_DOCS/$COLECCION_AUDIOS/$it")) } }))
     }
 
+    /** Los campos de un documento suelto de Timón; null si no existe o no me deja. Sin señal, tira. */
+    private fun ficha(ruta: String, bearer: String): JSONObject? {
+        if (sinRed) throw ErrorNube("Sin conexión (banco de pruebas).")
+        val c = URL("$FS$BASE_DOCS/$ruta").openConnection() as HttpURLConnection
+        try {
+            c.setRequestProperty("Authorization", "Bearer $bearer"); c.setRequestProperty("Referer", REFERER)
+            c.connectTimeout = 10_000; c.readTimeout = 15_000
+            val codigo = c.responseCode
+            if (codigo in 200..299) return JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optJSONObject("fields") ?: JSONObject()
+            if (codigo == 403 || codigo == 404) return null
+            throw ErrorNube("La base contestó $codigo.", codigo = codigo)
+        } finally { c.disconnect() }
+    }
+
+    /** pizarra-101: mi casa aparte (mi uid), o vacío si soy de la familia. Se mira UNA vez por sesión y otra si la base dice que no. */
+    private fun mirarCasa(bearer: String): String {
+        val yo = uid ?: return ""
+        val casa = if (ficha("miembros/$yo", bearer) == null && ficha("casas/$yo", bearer) != null) yo else ""
+        val antes = prefs.getString("casa", null)
+        prefs.edit().putString("casa", casa).apply()
+        if (casa != antes.orEmpty()) Instantaneo.iniciar(ctx)   // cambia a qué despertar está suscripto este teléfono
+        return casa
+    }
+
     /** Mi nombre, de mi ficha de `miembros/` (se guarda: no cambia). */
     fun miNombre(): String {
         prefs.getString("nombre", null)?.let { if (it.isNotBlank()) return it }
         val yo = deTiempos()
         val n = try {
-            val c = java.net.URL("https://firestore.googleapis.com/v1/$BASE_DOCS/miembros/$yo").openConnection() as HttpURLConnection
-            try {
-                c.setRequestProperty("Authorization", "Bearer " + token()); c.setRequestProperty("Referer", REFERER)
-                c.connectTimeout = 10_000; c.readTimeout = 15_000
-                if (c.responseCode !in 200..299) "" else JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                    .optJSONObject("fields")?.optJSONObject("nombre")?.optString("stringValue").orEmpty()
-            } finally { c.disconnect() }
+            (ficha("miembros/$yo", token()) ?: ficha("casas/$yo", token()))?.optJSONObject("nombre")?.optString("stringValue").orEmpty()
         } catch (e: Exception) { "" }
         val nombre = n.ifBlank { mail?.substringBefore('@').orEmpty() }.take(40)
         if (n.isNotBlank()) prefs.edit().putString("nombre", nombre).apply()
@@ -317,12 +358,16 @@ class Nube(contexto: Context) {
         if (Nube.sinRed) throw ErrorNube("Sin conexión (banco de pruebas).")
         val yo = deTiempos()
         if (texto.isBlank()) throw ErrorNube("El mensaje está vacío.")
-        commit(cuerpoMensaje(BASE_DOCS, id, yo, miNombre(), dispositivo, texto, para))
-        avisarCambio("mensajes")
+        val aQuien = para.substringBefore('|')
+        if (enSuCasa && (aQuien.isEmpty() || aQuien == yo)) throw ErrorNube("Elegí a quién escribirle.")
+        // pizarra-101: lo que es para alguien con su casa aparte va a SU charla, y despierta a sus teléfonos.
+        val suCasa = if (!enSuCasa && aQuien in casasGuardadas()) aQuien else ""
+        commit(cuerpoMensaje(if (suCasa.isEmpty()) BASE_DOCS else "$BASE_DOCS/casas/$suCasa", id, yo, miNombre(), dispositivo, texto, para))
+        avisarCambio("mensajes", suCasa)
     }
 
     /** pizarra-60: después de escribir, las otras Pizarras se enteran en el acto (Instantaneo.kt). */
-    fun avisarCambio(que: String) = Instantaneo.avisar(ctx, sitio.id, que) { token() }
+    fun avisarCambio(que: String, casa: String = "") = Instantaneo.avisar(ctx, sitio.id, que, casa) { token() }
 
     /** Mis avisos del ecosistema, de la base del sitio con el que entré (pizarra-14). */
     fun avisos(): List<Aviso> {
@@ -351,7 +396,9 @@ class Nube(contexto: Context) {
         val agenda = agendaDeRespuesta(JSONArray(pedir("$docs:batchGet", pedidoAgenda(yo).toString(), "application/json", token())))
         val eventos = eventosDeConsulta(JSONArray(pedir("$docs:runQuery", consultaEventos().toString(), "application/json", token())))
         // pizarra-21: y mis alarmas y recordatorios de esos días.
-        return agendaDeLaSemana(hoy, agenda, eventos, tareas ?: tareas(), alertas = alertas())
+        // pizarra-101: y lo de Casa Verde, de los mismos renglones que pinta «Hoy» (una lectura).
+        val cv = try { hoyDeRespuesta(JSONArray(hoyCrudo()))?.renglones.orEmpty().filter { it.clave.startsWith("it:cv") } } catch (e: ErrorNube) { emptyList() }
+        return agendaDeLaSemana(hoy, agenda, eventos, tareas ?: tareas(), alertas = alertas(), casaVerde = cv)
     }
 
     /** Mis recordatorios y alarmas (pizarra-2). */
@@ -407,7 +454,10 @@ class Nube(contexto: Context) {
     /** pizarra-30: una tarea nueva, mía y en mi pizarra. Devuelve su id. */
     fun agregar(titulo: String): String {
         val id = idNuevo()
-        commit(cuerpoNuevaTarea(id, titulo, deTiempos()))
+        val yo = deTiempos()
+        commit(cuerpoNuevaTarea(id, titulo, yo))
+        // pizarra-101: y ya está en «Hoy», sin esperar a que se abra Timón (si `hoy/` todavía no existe, la arma él).
+        try { commit(cuerpoSumarAHoy(id, titulo, yo, java.time.LocalDate.now().toString())) } catch (e: ErrorNube) { }
         avisarCambio("tareas")
         return id
     }
@@ -418,8 +468,26 @@ class Nube(contexto: Context) {
         pedir("https://firestore.googleapis.com/v1/$BASE_DOCS:commit", cuerpo.toString(), "application/json", token())
     }
 
+    /** Todo lo que sale a la base pasa por acá: si quien entró tiene su propia casa en Timón, el pedido va a la suya (Casa.kt). */
     private fun pedir(url: String, cuerpo: String, tipo: String, bearer: String?): String {
         if (sinRed) throw ErrorNube("Sin conexión (banco de pruebas).")
+        if (bearer == null || !esTiempos || !url.startsWith(FS + BASE_DOCS)) return mandar(url, cuerpo, tipo, bearer)
+        fun en(casa: String): String {
+            if (casa.isEmpty()) return mandar(url, cuerpo, tipo, bearer)
+            val p = pedidoDeCasa(url, cuerpo, casa)
+            return p.respuesta ?: mandar(p.url, p.cuerpo, tipo, bearer)
+        }
+        val antes = prefs.getString("casa", null) ?: try { mirarCasa(bearer) } catch (e: ErrorNube) { throw e } catch (e: Exception) { throw ErrorNube("Sin conexión. Probá de nuevo cuando haya señal.") }
+        try { return en(antes) } catch (e: ErrorNube) {
+            if (e.codigo != 403) throw e
+            // Le acaban de dar la casa, o pasó a ser de la familia: se mira de nuevo, y sólo si cambió se repite.
+            val ahora = try { mirarCasa(bearer) } catch (x: Exception) { antes }
+            if (ahora == antes) throw e
+            return en(ahora)
+        }
+    }
+
+    private fun mandar(url: String, cuerpo: String, tipo: String, bearer: String?): String {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
@@ -433,7 +501,7 @@ class Nube(contexto: Context) {
             val codigo = c.responseCode
             val texto = (if (codigo in 200..299) c.inputStream else c.errorStream)
                 ?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (codigo !in 200..299) throw ErrorNube(motivo(codigo, texto), codigo == 401)
+            if (codigo !in 200..299) throw ErrorNube(motivo(codigo, texto), codigo == 401, codigo)
             return texto
         } catch (e: ErrorNube) {
             throw e

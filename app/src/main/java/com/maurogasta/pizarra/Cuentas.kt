@@ -249,7 +249,9 @@ class MotorCuentas(private val red: RedCuentas, private val ahora: () -> Long = 
         val quien = s.copy(refresh = t.refresh)
         // El dueño del panel no tiene ficha: las reglas lo conocen por su UID.
         if (c.pedido == "panel" && try { red.leer(c, "proyectos/panel", t.id) != null } catch (e: ErrorCuenta) { if (e.codigo == "SIN_RED") throw e; false }) return quien.copy(estado = C_LISTA)
-        val ficha = red.leer(c, "${c.fichas}/${s.uid}", t.id)?.optJSONObject("fields")
+        val ficha = (red.leer(c, "${c.fichas}/${s.uid}", t.id)
+            // pizarra-101: en Timón también tiene permiso quien tiene su propia casa (con las reglas de antes, la base dice que no: es lo mismo que no tener).
+            ?: if (c.pedido == "timon") try { red.leer(c, "casas/${s.uid}", t.id) } catch (e: ErrorCuenta) { if (e.codigo == "SIN_RED") throw e; null } else null)?.optJSONObject("fields")
         if (ficha != null) {
             val activo = ficha.optJSONObject("activo")?.optBoolean("booleanValue", true) ?: true
             val pidio = ficha.optJSONObject("pidio")?.optString("stringValue").orEmpty()

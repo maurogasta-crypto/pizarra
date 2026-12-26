@@ -156,9 +156,9 @@ class FilasAgenda(private val contexto: Context) : RemoteViewsService.RemoteView
         v.setTextViewText(R.id.agenda_sub, f.sub)
         // El color de la clase, como en la agenda de Tiempos.
         v.setInt(R.id.agenda_barra, "setBackgroundColor", Color.parseColor(when (f.clase) {
-            "chicos" -> "#C89BD8"; "tarea" -> "#7FB4BF"; "alerta" -> "#E08B8B"; else -> "#D8A657" }))
+            "chicos" -> "#C89BD8"; "tarea" -> "#7FB4BF"; "alerta" -> "#E08B8B"; "casaverde" -> "#8FCB9B"; else -> "#D8A657" }))
         // pizarra-22: tocar abre ESA pieza en Tiempos; una alarma, la suya.
-        v.setOnClickFillInIntent(R.id.agenda_fila, Intent().putExtra(EXTRA_URL, urlPieza(f.dia, f.clave)))
+        v.setOnClickFillInIntent(R.id.agenda_fila, Intent().putExtra(EXTRA_URL, if (f.clase == "casaverde") urlItem(f.clave) else urlPieza(f.dia, f.clave)))
         return v
     }
 }

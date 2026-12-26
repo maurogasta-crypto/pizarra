@@ -58,6 +58,9 @@ private val ISO = Regex("^\\d{4}-\\d{2}-\\d{2}$")
 private val NOMBRE_CLASE = mapOf("trabajo" to "Trabajo", "tarea" to "Tarea",
     "personal" to "Personal", "ninos" to "Con los chicos")
 
+/** Lo de Casa Verde en `hoy/`: su clave empieza con «it:cv» (`cv:` y `cvp:` de nucleo.js de Timón). */
+const val PROYECTO_CV = "Casa Verde"
+private val HORA_FILA = Regex("^\\d{2}:\\d{2}$")
 fun sumarDiasIso(iso: String, n: Int): String = LocalDate.parse(iso).plusDays(n.toLong()).toString()
 /** 0 = domingo, como `getDay()` de JavaScript. */
 fun diaSemanaIso(iso: String): Int = LocalDate.parse(iso).dayOfWeek.value % 7
@@ -119,7 +122,7 @@ private fun sub(vararg lineas: String) = lineas.filter { it.isNotEmpty() }.joinT
  * aunque esté libre: así se ve la semana entera de un vistazo.
  */
 fun agendaDeLaSemana(hoy: String, agenda: JSONObject?, eventos: List<EventoChicos>, tareas: List<Tarea>, dias: Int = 7,
-                     alertas: List<Alerta> = emptyList()): List<FilaAgenda> {
+                     alertas: List<Alerta> = emptyList(), casaVerde: List<RenglonHoy> = emptyList()): List<FilaAgenda> {
     val porId = tareas.associateBy { it.id }
     val porDia = mutableMapOf<String, MutableList<FilaAgenda>>()
     val ultimo = sumarDiasIso(hoy, dias - 1)
@@ -158,6 +161,10 @@ fun agendaDeLaSemana(hoy: String, agenda: JSONObject?, eventos: List<EventoChico
             meter(d, FilaAgenda(d, rango(e.hora, e.horaFin), e.titulo,
                 listOf("Con los chicos", e.lugar).filter { it.isNotEmpty() }.joinToString(" · "), "chicos", clave = "ev:${e.id}|$d"))
     }
+
+    // pizarra-101 (26-dic-2026, Mauro: «hacer más fluida la interconectividad… entre Timón y Casa Verde»): lo que toca allá, en su día.
+    for (r in casaVerde) meter(maxOf(r.dia, hoy), FilaAgenda(maxOf(r.dia, hoy), if (HORA_FILA.matches(r.hora)) r.hora else "", r.texto,
+        sub(PROYECTO_CV, if (r.hora == "vencido") "De antes, sin contestar" else ""), "casaverde", clave = r.clave))
 
     for (a in alertas) {
         val icono = if (a.tipo == "alarma") "⏰ " else "🔔 "

@@ -175,6 +175,21 @@ private fun escritura(id: String, campos: JSONObject, mascara: List<String>): JS
             JSONObject().put("fieldPath", "actualizadoEn").put("setToServerValue", "REQUEST_TIME")))
         .put("currentDocument", JSONObject().put("exists", true))
 
+/** pizarra-101: el renglón de una tarea recién agregada desde el «＋», con la forma de `materializarHoy` (nucleo.js de Timón) para una tarea de siempre. */
+fun renglonDeTareaNueva(id: String, titulo: String, uid: String, hoy: String): JSONObject {
+    fun s(v: String) = JSONObject().put("stringValue", v)
+    fun m(vararg p: Pair<String, JSONObject>) = JSONObject().put("mapValue", JSONObject().put("fields", JSONObject().apply { for ((k, v) in p) put(k, v) }))
+    fun hecho(v: Boolean) = JSONObject().put("booleanValue", v)
+    val nulo = JSONObject().put("nullValue", JSONObject.NULL)
+    return m("dia" to s(hoy), "texto" to s(tituloNuevo(titulo)), "espacio" to s("mio"), "proyecto" to nulo, "hora" to nulo, "clave" to s("it:f:$id"),
+        "accion" to m("coleccion" to s("tareas"), "doc" to s(id), "campos" to m("hecho" to hecho(true), "hechoPor" to s(uid)),
+            "deshacer" to m("hecho" to hecho(false), "hechoPor" to nulo)))
+}
+fun cuerpoSumarAHoy(id: String, titulo: String, uid: String, hoy: String): JSONObject = JSONObject().put("writes", JSONArray().put(JSONObject()
+    .put("transform", JSONObject().put("document", "$BASE_DOCS/hoy/$uid").put("fieldTransforms", JSONArray().put(JSONObject().put("fieldPath", "renglones")
+        .put("appendMissingElements", JSONObject().put("values", JSONArray().put(renglonDeTareaNueva(id, titulo, uid, hoy)))))))
+    .put("currentDocument", JSONObject().put("exists", true))))
+
 /**
  * pizarra-30 (14-oct-2026, Mauro: «en la pizarra del widget tiene que haber un
  * más que permita agregar un ítem rápidamente»). Una tarea NUEVA con la misma

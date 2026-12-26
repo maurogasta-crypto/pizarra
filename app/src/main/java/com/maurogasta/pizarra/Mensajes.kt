@@ -227,6 +227,7 @@ object Charla {
     /** Con quiénes se habla desde este teléfono, con lo guardado (sin red). */
     fun charlas(c: Context): List<Conversacion> =
         conversaciones(c.mensajesGuardados, Nube(c).uid.orEmpty(), nombreDelTelefono(c), c.personas) { visto(c, it) }
+            .filterNot { Nube(c).enSuCasa && (it.clave == claveDePersona(Nube(c).uid.orEmpty()) || it.esClaude) }   // pizarra-101: esa charla la lee la familia: no es para anotarse cosas a uno mismo
 
     fun renglones(c: Context): List<Renglon> {
         val yo = Nube(c).uid.orEmpty(); val tel = nombreDelTelefono(c)

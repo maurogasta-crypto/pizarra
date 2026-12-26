@@ -44,8 +44,9 @@ val QUE_CAMBIO = setOf("mensajes", "tareas", "agenda", "alertas", "avisos", "res
 fun temaDe(base: String) = "pizarra-$base"
 
 /** Los temas que corresponden a este teléfono: el de su base, y el de Casa Verde si entró ahí (el 13C). */
-fun temasPara(base: String?, conCasaVerde: Boolean): Set<String> =
-    listOfNotNull(base?.takeIf { it.isNotBlank() }, if (conCasaVerde) "casaverde" else null).map { temaDe(it) }.toSet()
+fun temasPara(base: String?, conCasaVerde: Boolean, casa: String = ""): Set<String> =
+    // pizarra-101: quien tiene su casa aparte se despierta sólo con lo suyo (temaDeCasa de despertar.mjs).
+    if (casa.isNotEmpty()) setOf("${temaDe("tiempos")}-casa-$casa") else listOfNotNull(base?.takeIf { it.isNotBlank() }, if (conCasaVerde) "casaverde" else null).map { temaDe(it) }.toSet()
 
 object Instantaneo {
     private fun prefs(c: Context) = c.getSharedPreferences("instantaneo", Context.MODE_PRIVATE)
@@ -61,7 +62,7 @@ object Instantaneo {
                 .setGcmSenderId("232285662174")
                 .build())
             val n = Nube(app)
-            val quiero = if (n.conSesion) temasPara(n.sitio.id, CuentaCasaVerde(app).conSesion) else emptySet()
+            val quiero = if (n.conSesion) temasPara(n.sitio.id, CuentaCasaVerde(app).conSesion, if (n.enSuCasa) n.uid.orEmpty() else "") else emptySet()
             val tengo = prefs(app).getStringSet("temas", emptySet()) ?: emptySet()
             val fm = FirebaseMessaging.getInstance()
             for (t in tengo - quiero) fm.unsubscribeFromTopic(t)
@@ -73,7 +74,7 @@ object Instantaneo {
     }
 
     /** Avisar a las otras Pizarras que algo cambió. En su hilo, sin esperar; si falla, lo trae la pasada de 10 minutos. */
-    fun avisar(c: Context, base: String, que: String, idToken: () -> String) {
+    fun avisar(c: Context, base: String, que: String, casa: String = "", idToken: () -> String) {
         if (que !in QUE_CAMBIO || Nube.sinRed) return
         val app = c.applicationContext
         thread(name = "despertar") {
@@ -84,7 +85,7 @@ object Instantaneo {
                     con.connectTimeout = 8_000; con.readTimeout = 10_000
                     con.setRequestProperty("Content-Type", "application/json")
                     con.setRequestProperty("Authorization", "Bearer " + idToken())
-                    con.outputStream.use { it.write(cuerpoDespertar(base, que).toByteArray()) }
+                    con.outputStream.use { it.write(cuerpoDespertar(base, que, casa).toByteArray()) }
                     val r = con.responseCode
                     if (r !in 200..299) Bitacora.anotar(app, "despertar: $base/$que contestó $r")
                 } finally { con.disconnect() }
@@ -94,8 +95,8 @@ object Instantaneo {
 }
 
 /** El pedido a `despertar`: sólo la base y qué cambió, nunca el contenido. */
-fun cuerpoDespertar(base: String, que: String): String =
-    org.json.JSONObject().put("base", base).put("que", que).toString()
+fun cuerpoDespertar(base: String, que: String, casa: String = ""): String =
+    org.json.JSONObject().put("base", base).put("que", que).apply { if (casa.isNotEmpty()) put("casa", casa) }.toString()
 
 /** Llega el aviso: la Pizarra se pone al día con su propia sesión. */
 class AvisoInstantaneo : FirebaseMessagingService() {
