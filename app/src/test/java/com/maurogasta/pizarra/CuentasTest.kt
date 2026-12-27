@@ -197,6 +197,23 @@ class CuentasTest {
         assertEquals("cada llave, una app", CLIENTES.size, CLIENTES.values.map { it.huella }.toSet().size)
     }
 
+    @Test fun losAvisosDeCasaVerdeSalenPorUnSoloLado() {
+        val l = listOf(Alerta("cv-u1-2026-12-27-m", "recordatorio", "a", "2026-12-27", "09:00"), Alerta("cv-u1-2027-01-02-t", "recordatorio", "b", "2027-01-02", "18:00"), Alerta("x", "alarma", "c", "2027-05-01", "07:00"))
+        assertEquals("2027-01-02", avisosHasta(l, "cv-")); assertEquals("", avisosHasta(l, null)); assertEquals("", avisosHasta(emptyList(), "cv-"))
+        with(Alarmas) { c.alertasGuardadas = l }
+        assertEquals("2027-01-02", CuentasProveedor.responderAvisos(c, "com.maurogasta.casaverde").getString("hasta"))
+        assertEquals("de las otras no avisa", "", CuentasProveedor.responderAvisos(c, "com.maurogasta.remate").getString("hasta"))
+        for (p in ALERTAS_DE_APP.keys) assertTrue(p, p in CLIENTES)
+        val nm = c.getSystemService(android.app.NotificationManager::class.java)
+        org.robolectric.Shadows.shadowOf(nm).setNotificationsEnabled(false)
+        assertEquals("con Timón mudo avisa la app", "", CuentasProveedor.responderAvisos(c, "com.maurogasta.casaverde").getString("hasta"))
+        // En la barra: lo del día se reemplaza; un recorrido y una alerta propia, cada uno en su lugar.
+        assertEquals(lugarEnLaBarra("cv-u1-2026-12-26-t"), lugarEnLaBarra("cv-u1-2026-12-27-m")); assertNotEquals(lugarEnLaBarra("cv-u1-2026-12-27-rA"), lugarEnLaBarra("cv-u1-2026-12-27-m"))
+        assertEquals("abc", lugarEnLaBarra("abc"))
+        File("../../tiempos/nucleo.js").let { if (it.exists()) assertTrue(it.readText().contains("id: `cv-\${uid}-\${d}-\${k}`")) }
+        File("../../casaverde-apk/app/src/main/java/com/maurogasta/casaverde/Central.java").let { if (it.exists()) assertTrue(it.readText().contains(AUTORIDAD_CUENTAS) && it.readText().contains("\"avisos\"")) }
+    }
+
     @Test fun cadaApkMuestraLoQueLeFalta() {
         val cl = CLIENTES["com.maurogasta.bandomaps.alumno"]!!
         Cuentas.poner(c, "bandomaps", Sesion(C_MAIL, "a@b.co", "Ana", "u1", "r1", 100))

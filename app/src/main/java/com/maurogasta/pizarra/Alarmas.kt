@@ -59,7 +59,7 @@ import kotlin.concurrent.thread
 
 const val ACCION_ALERTA = "com.maurogasta.pizarra.ALERTA"
 private const val CANAL_ALARMA = "alarmas-1"
-private const val CANAL_RECORDATORIO = "recordatorios-1"
+const val CANAL_RECORDATORIO = "recordatorios-1"
 private const val TRABAJO_SINCRO = 7
 
 object Alarmas {
@@ -176,7 +176,7 @@ object Alarmas {
     fun avisar(c: Context, id: String, tipo: String, texto: String, hora: String) {
         crearCanales(c)
         val nm = c.getSystemService(NotificationManager::class.java) ?: return
-        val numero = id.hashCode()
+        val numero = lugarEnLaBarra(id).hashCode()
         val alarma = tipo == "alarma"
         // pizarra-6: la alarma suena desde el servicio (Sirena.kt), no desde la
         // notificación, que HyperOS corta a los pocos segundos. Si el servicio

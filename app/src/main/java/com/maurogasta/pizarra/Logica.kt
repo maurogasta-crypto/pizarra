@@ -337,6 +337,21 @@ fun alertasDeConsulta(respuesta: JSONArray): List<Alerta> =
         respuesta.optJSONObject(i)?.optJSONObject("document")?.let { alertaDe(it) }
     }
 
+// ── pizarra-103 (27-dic-2026) · Los avisos de las otras apps salen por acá ──
+// Mauro: «las notificaciones están llegando dobles por casaverde y timón; centralicemos notificaciones y alarmas en timón».
+
+/** Con qué empieza el id de las alertas que Timón arma para cada APK (`alertasDeCasaVerde` de Tiempos). Una app nueva con avisos propios entra acá. */
+val ALERTAS_DE_APP = mapOf("com.maurogasta.casaverde" to "cv-")
+
+/** Hasta qué día Timón tiene avisos programados para esa app; vacío = no los da él. */
+fun avisosHasta(alertas: List<Alerta>, prefijo: String?): String =
+    if (prefijo.isNullOrEmpty()) "" else alertas.filter { it.id.startsWith(prefijo) }.maxOfOrNull { it.dia }.orEmpty()
+
+private val ID_DEL_DIA = Regex("""^(cv-.+)-\d{4}-\d{2}-\d{2}-(.+)$""")
+
+/** Qué lugar ocupa en la barra: el aviso de las tareas del día reemplaza al anterior (el de la mañana, el de ayer) en vez de apilarse. */
+fun lugarEnLaBarra(id: String): String = ID_DEL_DIA.find(id)?.let { it.groupValues[1] + "-" + if (it.groupValues[2] in setOf("m", "t")) "dia" else it.groupValues[2] } ?: id
+
 /** El instante de una alerta, en la zona del teléfono. Si no se entiende, null. */
 fun instanteDe(a: Alerta, zona: java.time.ZoneId): Long? = try {
     java.time.LocalDateTime.of(java.time.LocalDate.parse(a.dia), java.time.LocalTime.parse(a.hora))
