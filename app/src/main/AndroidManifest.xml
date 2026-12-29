@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- pizarra-88: «Actualizar» instala la APK nueva encima (Actualizar.kt). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- pizarra-104: que lo que instaló Timón se actualice sin preguntar cada vez (Versiones.kt). Android exige la misma firma. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- pizarra-62: el handy (Handy.kt). Se pide al grabar por primera vez. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- pizarra-63: las llamadas (Llamada.kt): el micrófono con la pantalla apagada y el altavoz. -->
@@ -200,6 +202,12 @@
         <activity
             android:name=".BajarActivity"
             android:exported="false"
+            android:launchMode="singleTop" />
+        <!-- pizarra-104: revisar versiones y actualizar todas (Versiones.kt). Girar el teléfono no la reinicia: puede estar bajando. -->
+        <activity
+            android:name=".VersionesActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:launchMode="singleTop" />
 
         <!-- pizarra-95: un registro para todas las apps, y la puerta por la que cada una pide su sesión (paquete y firma comprobados). -->

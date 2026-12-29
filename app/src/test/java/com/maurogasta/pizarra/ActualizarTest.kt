@@ -29,6 +29,7 @@ class ActualizarTest {
         assertTrue("el versionCode es la corrida", t.contains("-PcodigoVersion=\${{ github.run_number }}"))
         assertTrue("el título dice «corrida N»", t.contains("--title \"Timón · corrida \$CORRIDA\""))
         assertTrue("se publica con el nombre nuevo", APK_ULTIMA.endsWith("/Timon.apk") && t.contains("Timon.apk pizarra.apk"))
+        assertTrue("y su version.json, para «🔄 Versiones»", t.contains("--prerelease Timon.apk pizarra.apk version.json"))
         assertTrue("y con el viejo: las versiones 88 y 89 bajan pizarra.apk", t.contains("cp Timon.apk pizarra.apk"))
     }
 

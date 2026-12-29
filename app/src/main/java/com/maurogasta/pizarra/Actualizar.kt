@@ -102,28 +102,8 @@ object Actualizar {
         decir("Bajando $que…")
         thread {
             try {
-                if (Nube.sinRed) throw ErrorNube("Sin conexión (banco de pruebas).")
-                val pi = a.packageManager.packageInstaller
-                val id = pi.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
-                try {
-                    pi.openSession(id).use { s ->
-                        val con = URL(url).openConnection() as HttpURLConnection
-                        con.instanceFollowRedirects = true; con.connectTimeout = 15_000; con.readTimeout = 60_000
-                        con.setRequestProperty("User-Agent", "timon-android")
-                        con.inputStream.use { ins -> s.openWrite("app.apk", 0, -1).use { out ->
-                            val total = con.contentLengthLong; val b = ByteArray(64 * 1024); var van = 0L; var dicho = 0
-                            while (true) {
-                                val n = ins.read(b); if (n < 0) break
-                                out.write(b, 0, n); van += n
-                                val p = porciento(van, total)
-                                if (p >= dicho + 10) { dicho = p; a.runOnUiThread { decir("Bajando $que… $p %") } }
-                            }
-                            s.fsync(out)
-                        } }
-                        val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-                        s.commit(PendingIntent.getBroadcast(a, id, Intent(a, InstalarReceiver::class.java), flags).intentSender)
-                    }
-                } catch (e: Throwable) { try { pi.abandonSession(id) } catch (_: Throwable) { }; throw e }   // una bajada cortada no deja basura
+                val dicho = { p: Int -> a.runOnUiThread { decir("Bajando $que… $p %") } }
+                bajar(a, url, "", false, dicho) { }
                 Bitacora.anotar(a, "actualizar: APK bajada ($que), pidiendo instalar")
                 a.runOnUiThread { decir("Listo: confirmá en la pantalla de Android.") }
             } catch (e: Throwable) {
@@ -135,6 +115,43 @@ object Actualizar {
             }
         }
     }
+
+    /** pizarra-104: a quién le interesa lo que contesta Android (Versiones.kt): sesión, resultado y detalle. En el hilo de la pantalla. */
+    @Volatile var alContestar: ((Int, Int, String) -> Unit)? = null
+
+    /**
+     * Baja una APK y se la entrega a Android. Se llama desde un hilo y TIRA si no pudo. `antes` recibe el número de sesión justo
+     * antes de pedir la instalación (la respuesta puede llegar enseguida). `sola`: que no pregunte, donde Android lo permite
+     * (12 o más nuevo y sólo lo que instaló Timón); si no lo permite, pregunta como siempre.
+     */
+    fun bajar(c: Context, url: String, paquete: String, sola: Boolean, avance: (Int) -> Unit, antes: (Int) -> Unit) {
+        if (Nube.sinRed) throw ErrorNube("Sin conexión (banco de pruebas).")
+        val pi = c.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        if (paquete.isNotEmpty()) params.setAppPackageName(paquete)   // si la APK fuera otra, Android la rechaza
+        if (sola && Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        val id = pi.createSession(params)
+        try {
+            pi.openSession(id).use { s ->
+                val con = URL(url).openConnection() as HttpURLConnection
+                con.instanceFollowRedirects = true; con.connectTimeout = 15_000; con.readTimeout = 60_000
+                con.setRequestProperty("User-Agent", "timon-android")
+                con.inputStream.use { ins -> s.openWrite("app.apk", 0, -1).use { out ->
+                    val total = con.contentLengthLong; val b = ByteArray(64 * 1024); var van = 0L; var dicho = 0
+                    while (true) {
+                        val n = ins.read(b); if (n < 0) break
+                        out.write(b, 0, n); van += n
+                        val p = porciento(van, total)
+                        if (p >= dicho + 10) { dicho = p; avance(p) }
+                    }
+                    s.fsync(out)
+                } }
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                antes(id)
+                s.commit(PendingIntent.getBroadcast(c, id, Intent(c, InstalarReceiver::class.java), flags).intentSender)
+            }
+        } catch (e: Throwable) { try { pi.abandonSession(id) } catch (_: Throwable) { }; throw e }   // una bajada cortada no deja basura
+    }
 }
 
 /** Cuánto va de la bajada; 0 si el servidor no dijo el tamaño. */
@@ -144,7 +161,9 @@ fun porciento(van: Long, total: Long): Int = if (total <= 0) 0 else (van * 100 /
 class InstalarReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         try {
-            when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)) {
+            val como = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
+            Actualizar.alContestar?.invoke(i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1), como, i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty())
+            when (como) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     @Suppress("DEPRECATION") val confirmar = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                     c.startActivity(confirmar.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

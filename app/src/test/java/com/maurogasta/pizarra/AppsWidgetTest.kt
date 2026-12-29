@@ -37,7 +37,7 @@ class AppsWidgetTest {
         assertEquals(APPS_ECO.size, l.size)
         assertEquals(listOf("timon", "panel", "casaverde"), l.take(3).map { it.app.id })
         assertEquals("el aviso viejo no cuenta", listOf(0, 2, 1), l.take(3).map { it.sinLeer })
-        assertEquals("🔔 1 sin leer", estadoDeApps(1))
+        assertEquals("🔔 1", estadoDeApps(1))
     }
 
     @Test fun lasQueNoTienenAvisosNoSumanLosDeNadie() =
@@ -97,7 +97,7 @@ class AppsWidgetTest {
         val id = shadowOf(AppWidgetManager.getInstance(c)).createWidget(AppsWidget::class.java, R.layout.widget_apps)
         AppsWidget.dibujar(c)
         val v = shadowOf(AppWidgetManager.getInstance(c)).getViewFor(id)
-        assertEquals("🔔 1 sin leer", v.findViewById<TextView>(R.id.estado_apps).text.toString())
+        assertEquals("🔔 1", v.findViewById<TextView>(R.id.estado_apps).text.toString())
         val f = CeldasApps(c).apply { onDataSetChanged() }
         assertEquals(APPS_ECO.size, f.count)
         val panel = f.getViewAt(1).apply(c, FrameLayout(c))

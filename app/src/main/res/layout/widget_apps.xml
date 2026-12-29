@@ -15,7 +15,7 @@
         android:orientation="horizontal"
         android:paddingStart="4dp"
         android:paddingEnd="4dp"
-        android:paddingBottom="6dp">
+        android:paddingBottom="2dp">
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -47,6 +47,19 @@
             android:paddingEnd="8dp"
             android:paddingBottom="6dp"
             android:text="🔑 Entrar"
+            android:textColor="#EAD9A0"
+            android:textSize="13sp" />
+        <!-- pizarra-104: revisar versiones y actualizar (Versiones.kt). -->
+        <TextView
+            android:id="@+id/versiones_apps"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:minHeight="40dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="4dp"
+            android:text="🔄 Versiones"
             android:textColor="#EAD9A0"
             android:textSize="13sp" />
     </LinearLayout>

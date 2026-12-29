@@ -92,6 +92,7 @@ jobs:
           # saliendo: las versiones 88 y 89 ya instaladas bajan «pizarra.apk» para actualizarse.
           cp app/build/outputs/apk/release/app-release.apk Timon.apk
           cp Timon.apk pizarra.apk
+          echo "{\"versionCode\":$CORRIDA}" > version.json   # lo lee «🔄 Versiones» (Versiones.kt), como en las otras APK
           if [ "$FIRMA_PROPIA" = "si" ]; then
             NOTA="Firmado con la clave propia: se instala encima de la versión anterior."
           else
@@ -107,4 +108,4 @@ jobs:
           Corrida $CORRIDA, el $(date -u '+%Y-%m-%d %H:%M UTC').
           NOTAS
           gh release delete ultimo --yes --cleanup-tag || true
-          gh release create ultimo --title "Timón · corrida $CORRIDA" --notes-file notas.md --prerelease Timon.apk pizarra.apk
+          gh release create ultimo --title "Timón · corrida $CORRIDA" --notes-file notas.md --prerelease Timon.apk pizarra.apk version.json

@@ -14,7 +14,7 @@ import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AppsWidget.kt — «Mis apps»: todas las del ecosistema en un solo widget. Sello: pizarra-95
+// AppsWidget.kt — «Mis apps»: todas las del ecosistema en un solo widget. Sello: pizarra-104
 //
 // Mauro, 23-dic-2026: «Quiero generar un widget que pueda unir todas las apps
 // del ecosistema». Una grilla: el ícono abre la app; el numerito son los avisos
@@ -31,7 +31,8 @@ const val URL_APPS = URL_PANEL + "apps.html"
 /** `id`, `repo` y `apk` son los de apps.html; `sitio`, el de los avisos (vacío: no tiene). */
 data class AppEco(val id: String, val nombre: String, val emoji: String, val paquete: String, val repo: String, val apk: String, val sitio: String = "") {
     /** El link de descarga: el mismo que da apps.html, siempre la última versión y sin cuenta. */
-    val enlace get() = "https://github.com/maurogasta-crypto/$repo/releases/download/ultimo/$apk"
+    val enlace get() = "$release/$apk"
+    val release get() = "https://github.com/maurogasta-crypto/$repo/releases/download/ultimo"
 }
 
 val APPS_ECO = listOf(
@@ -56,7 +57,9 @@ fun celdasDeApps(instaladas: Set<String>, avisos: List<Aviso>, ahora: Long): Lis
     return APPS_ECO.map { CeldaApp(it, it.paquete in instaladas, if (it.sitio.isEmpty()) 0 else porSitio[it.sitio] ?: 0) }.sortedBy { !it.instalada }
 }
 
-fun estadoDeApps(avisos: Int): String = when (avisos) { 0 -> "sin avisos nuevos"; else -> "🔔 $avisos sin leer" }
+fun estadoDeApps(avisos: Int): String = when (avisos) { 0 -> ""; else -> "🔔 $avisos" }
+
+fun textoVersiones(viejas: Int): String = "🔄 Versiones" + if (viejas > 0) " ($viejas)" else ""
 
 /** Qué abre el toque: Timón adentro, la app si está, y si no la pantallita que la instala o da el link. */
 fun intentDeAppEco(c: Context, id: String): Intent {
@@ -88,13 +91,20 @@ class AppsWidget : AppWidgetProvider() {
                 lista.data = Uri.parse(lista.toUri(Intent.URI_INTENT_SCHEME))
                 v.setRemoteAdapter(R.id.grilla_apps, lista)
                 v.setTextViewText(R.id.estado_apps, estadoDeApps(sinLeer))
+                v.setContentDescription(R.id.estado_apps, if (sinLeer > 0) "$sinLeer avisos sin leer" else "Sin avisos nuevos")
                 v.setOnClickPendingIntent(R.id.titulo_apps, PendingIntent.getActivity(contexto, 92,
                     Intent(contexto, MainActivity::class.java).putExtra("avisos", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 // pizarra-95: la 🔑 registra una vez y entra en todas (CuentasActivity.kt).
-                v.setTextViewText(R.id.entrar_apps, if (Cuentas.hayRegistro(contexto)) "🔑" else "🔑 Entrar en todas")
+                v.setTextViewText(R.id.entrar_apps, if (Cuentas.hayRegistro(contexto)) "🔑" else "🔑 Entrar")
                 v.setOnClickPendingIntent(R.id.entrar_apps, PendingIntent.getActivity(contexto, 94,
                     Intent(contexto, CuentasActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                // pizarra-104: mira las versiones de todas y actualiza las viejas (Versiones.kt). El número es el de la última vez que se miró.
+                val viejas = Versiones.viejas(contexto)
+                v.setTextViewText(R.id.versiones_apps, textoVersiones(viejas))
+                v.setContentDescription(R.id.versiones_apps, "Revisar las versiones de las apps y actualizarlas")
+                v.setOnClickPendingIntent(R.id.versiones_apps, PendingIntent.getActivity(contexto, 95,
+                    Intent(contexto, VersionesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 // La plantilla de una grilla tiene que ser MUTABLE para que cada celda diga cuál es.
                 v.setPendingIntentTemplate(R.id.grilla_apps, PendingIntent.getActivity(contexto, 93,
                     Intent(contexto, AbrirActivity::class.java).setAction("app"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE))
