@@ -73,13 +73,15 @@ object Versiones {
 
     fun guardar(c: Context, l: List<VersionApp>) = prefs(c).edit().apply { for (v in l) if (v.publicada != null) putLong(v.app.id, v.publicada) }.apply()
 
-    private fun abrir(url: String, metodo: String = "GET"): HttpURLConnection {
+    private fun abrir(url: String): HttpURLConnection {
         if (Nube.sinRed) throw ErrorNube("Sin conexión (banco de pruebas).")
         return (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = metodo; instanceFollowRedirects = true; connectTimeout = 10_000; readTimeout = 15_000
+            instanceFollowRedirects = true; connectTimeout = 10_000; readTimeout = 15_000
             setRequestProperty("User-Agent", "timon-android")
         }
     }
+    /** Cuánto pesa la APK. Se pide como la bajada y se corta: a un HEAD, GitHub le contesta 401 en algunas. */
+    private fun pesa(url: String): Long = abrir(url).run { setRequestProperty("Accept-Encoding", "identity"); try { contentLengthLong.coerceAtLeast(0) } finally { disconnect() } }
     private fun leer(url: String) = abrir(url).inputStream.bufferedReader().use { it.readText() }
 
     /** El `version.json` de su release; la que todavía no lo publica (Hilux, Theremin) dice la corrida en el título. */
@@ -97,7 +99,7 @@ object Versiones {
             var x = VersionApp(a, v, null)
             try {
                 x = x.copy(publicada = mirar(a))
-                if (conPeso && x.vieja) x = x.copy(bytes = abrir(a.enlace, "HEAD").contentLengthLong.coerceAtLeast(0))
+                if (conPeso && x.vieja) x = x.copy(bytes = pesa(a.enlace))
             } catch (e: Throwable) { Bitacora.anotar(c, "versiones: ${a.id} no se pudo mirar del todo (${e.javaClass.simpleName})") }
             salida[i] = x
         } }.forEach { it.join() }
