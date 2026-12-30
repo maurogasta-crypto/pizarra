@@ -195,9 +195,8 @@ class TiemposActivity : Activity() {
     // que se movió en la agenda o se tachó se ve en la pantalla de inicio.
     override fun onPause() {
         super.onPause()
-        PizarraWidget.actualizarDesdeLaRed(this, null)
-        AgendaWidget.actualizar(this, null)
-        HoyWidget.actualizar(this, null)   // pizarra-84: lo que se tocó en Timón, ya en el widget «Hoy»
+        // pizarra-106: por acá las dos comparten las tareas (antes se bajaban dos veces en cada salida).
+        Despertar.partes(this, setOf("tareas", "agenda", "hoy"))   // pizarra-84: lo que se tocó en Timón, ya en el widget «Hoy»
         AppsWidget.dibujar(this)
     }
 

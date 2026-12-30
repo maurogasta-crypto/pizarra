@@ -45,6 +45,18 @@ import android.os.Looper
 const val ESPACIO_MS = 20_000L
 const val TODO_CADA_MS = 6 * 3600_000L
 
+// pizarra-106 (30-dic-2026, tiempos:A42: sin cupo otra vez el 29-dic). La cuenta de arriba NO contaba lo automático: cada widget
+// que se redibuja solo (cada media hora) y el trabajo de cada hora bajaban las tareas (dos veces), la agenda, las alertas y el
+// buzón entero, hubiera cambiado algo o no: hasta ~14.000 lecturas por teléfono y por día, y con cuatro, casi todo el cupo.
+// Lo que cambia llega por el aviso instantáneo; lo automático es sólo la red por si uno se pierde. Desde acá, lo automático
+// espera `AUTOMATICO_CADA_MS` desde la última bajada (las alertas, una hora). Queda en ~3.000 por teléfono: con 10, ~30.000.
+// Cuánto lee de verdad cada teléfono lo dice `salud/` («lee.hoy», «lee.ayer»; Salud.kt).
+const val AUTOMATICO_CADA_MS = 3 * 3600_000L
+const val ALERTAS_CADA_MS = 55 * 60_000L
+
+/** ¿Le toca a una bajada AUTOMÁTICA? Un reloj corrido hacia atrás no la frena. */
+fun tocaAutomatico(ahora: Long, ultima: Long, cada: Long = AUTOMATICO_CADA_MS): Boolean = ultima == 0L || ahora - ultima >= cada || ultima > ahora
+
 /** Las partes que se pueden poner al día por separado. */
 val PARTES = listOf("llamadas", "mensajes", "tareas", "agenda", "alarmas", "enlace", "hoy")
 // pizarra-84: «hoy» es UNA lectura (el documento que arma Timón): va con lo barato.
@@ -75,6 +87,11 @@ object Despertar {
     private val ultima = HashMap<String, Long>()
     private val agendadas = HashSet<String>()
     private val principal by lazy { Handler(Looper.getMainLooper()) }
+
+    /** pizarra-106: cuándo se bajó bien cada cosa por última vez, venga de donde venga. */
+    private fun bajadas(c: Context) = c.applicationContext.getSharedPreferences("bajadas", Context.MODE_PRIVATE)
+    fun bajada(c: Context, que: String) = bajadas(c).edit().putLong(que, System.currentTimeMillis()).apply()
+    fun toca(c: Context, que: String, cada: Long = AUTOMATICO_CADA_MS) = tocaAutomatico(System.currentTimeMillis(), bajadas(c).getLong(que, 0L), cada)
 
     /** Todo lo que se muestra o suena, al día. */
     fun todo(c: Context) = partes(c, PARTES.toSet())

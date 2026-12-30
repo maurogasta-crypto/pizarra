@@ -39,7 +39,7 @@ class AgendaWidget : AppWidgetProvider() {
 
     override fun onUpdate(contexto: Context, manager: AppWidgetManager, ids: IntArray) {
         dibujar(contexto)
-        actualizar(contexto, null)
+        actualizar(contexto, null, automatico = true)
     }
 
     override fun onReceive(contexto: Context, intent: Intent) {
@@ -88,7 +88,7 @@ class AgendaWidget : AppWidgetProvider() {
             else Intent(contexto, MainActivity::class.java)
 
         /** Trae la semana, la guarda y redibuja. Nunca tira. Sin widget puesto, no gasta red. */
-        fun actualizar(contexto: Context, pendiente: PendingResult?, tareas: List<Tarea>? = null) {
+        fun actualizar(contexto: Context, pendiente: PendingResult?, tareas: List<Tarea>? = null, automatico: Boolean = false) {
             val ids = AppWidgetManager.getInstance(contexto).getAppWidgetIds(ComponentName(contexto, AgendaWidget::class.java))
             if (ids.isEmpty()) { pendiente?.finish(); return }
             thread {
@@ -97,9 +97,11 @@ class AgendaWidget : AppWidgetProvider() {
                     val nube = Nube(contexto)
                     if (!nube.conSesion) { cache.filas = emptyList(); cache.estado = "sin sesión" }
                     else if (!nube.esTiempos) { cache.filas = emptyList(); cache.estado = "la agenda es de Timón" }
+                    else if (automatico && !Despertar.toca(contexto, "agenda")) { /* pizarra-106: se bajó hace poco */ }
                     else {
                         cache.filas = nube.agendaSemana(LocalDate.now().toString(), tareas)
                         cache.estado = "al día · " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                        Despertar.bajada(contexto, "agenda")
                     }
                 } catch (e: Throwable) {
                     cache.estado = (e.message ?: "no se pudo actualizar") + " · " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())

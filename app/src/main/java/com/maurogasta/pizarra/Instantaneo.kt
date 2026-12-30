@@ -105,6 +105,7 @@ class AvisoInstantaneo : FirebaseMessagingService() {
         if (m.data["que"] == "llamadas") { Llamadas.revisar(applicationContext); return }
         // pizarra-74: lo demás, sólo la parte que cambió (Despertar.partesDe).
         try { Despertar.por(applicationContext, m.data["que"]) } catch (e: Throwable) { }
+        Salud.desperto(applicationContext)   // pizarra-106
     }
     // Con temas no hace falta guardar el token del teléfono en ningún lado.
     override fun onNewToken(token: String) { Instantaneo.iniciar(applicationContext) }

@@ -470,6 +470,12 @@ class Nube(contexto: Context) {
 
     /** Todo lo que sale a la base pasa por acá: si quien entró tiene su propia casa en Timón, el pedido va a la suya (Casa.kt). */
     private fun pedir(url: String, cuerpo: String, tipo: String, bearer: String?): String {
+        val r = pedirSinContar(url, cuerpo, tipo, bearer)
+        try { lecturasDe(url, cuerpo, r)?.let { (que, n) -> Salud.leidas(ctx, que, n) } } catch (e: Throwable) { }   // pizarra-106
+        return r
+    }
+
+    private fun pedirSinContar(url: String, cuerpo: String, tipo: String, bearer: String?): String {
         if (sinRed) throw ErrorNube("Sin conexión (banco de pruebas).")
         if (bearer == null || !esTiempos || !url.startsWith(FS + BASE_DOCS)) return mandar(url, cuerpo, tipo, bearer)
         fun en(casa: String): String {

@@ -30,6 +30,8 @@ import org.json.JSONObject
 // ─────────────────────────────────────────────────────────────────────────────
 
 const val SALUD_CADA_MS = 3600_000L
+/** Con cuatro teléfonos y 100 avisos por día, 400 escrituras de 20.000. */
+const val DESPERTAR_SALUD_MS = 60_000L
 const val SALUD_EVENTOS = 40
 const val SALUD_RECIBIDOS = 80
 const val COLECCION_SALUD = "salud"
@@ -87,6 +89,40 @@ fun contadorDeAcuse(o: JSONObject): String {
     }
 }
 
+private val UN_DOCUMENTO = Regex("\"(document|found|missing)\"\\s*:")
+private val COLECCION_PEDIDA = Regex("\"collectionId\"\\s*:\\s*\"([^\"]+)\"")
+
+/** pizarra-106: qué se leyó de la base de Timón y cuántas lecturas cobra (una consulta vacía cobra una). Una escritura, null. */
+fun lecturasDe(url: String, cuerpo: String, respuesta: String): Pair<String, Int>? {
+    if (!url.contains(BASE_DOCS)) return null
+    val n = maxOf(1, UN_DOCUMENTO.findAll(respuesta).count())
+    return when {
+        url.endsWith(":runQuery") -> (COLECCION_PEDIDA.find(cuerpo)?.groupValues?.get(1) ?: "otra") to n
+        url.endsWith(":batchGet") -> "sueltas" to n
+        else -> null
+    }
+}
+
+/** El día del cupo: Firestore lo renueva a la medianoche del Pacífico (las 5 de acá). */
+fun diaDelCupo(ahora: Long): String = java.time.Instant.ofEpochMilli(ahora).atZone(java.time.ZoneId.of("America/Los_Angeles")).toLocalDate().toString()
+
+/** Suma a la cuenta del día; al cambiar de día, lo de hoy pasa a ser lo de ayer. */
+fun sumarLecturas(o: JSONObject, dia: String, que: String, n: Int): JSONObject {
+    if (o.optString("dia") != dia) {
+        val eraAyer = o.optString("dia") == java.time.LocalDate.parse(dia).minusDays(1).toString()
+        o.put("ayer", if (eraAyer) o.optJSONObject("hoy") ?: JSONObject() else JSONObject()); o.put("hoy", JSONObject()); o.put("dia", dia)
+    }
+    o.getJSONObject("hoy").let { it.put(que, it.optInt(que) + n) }
+    return o
+}
+
+/** Los contadores del parte: el total de cada día y las diez colecciones que más pesan. */
+fun contadoresDeLecturas(o: JSONObject): Map<String, Int> = listOf("hoy", "ayer").flatMap { d ->
+    val x = o.optJSONObject(d) ?: return@flatMap emptyList<Pair<String, Int>>()
+    val l = x.keys().asSequence().map { it to x.optInt(it) }.toList()
+    listOf("lee.$d" to l.sumOf { it.second }) + l.sortedByDescending { it.second }.take(10).map { "lee.$d.${it.first}" to it.second }
+}.toMap()
+
 object Salud {
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("salud", Context.MODE_PRIVATE)
 
@@ -102,9 +138,27 @@ object Salud {
         } catch (e: Throwable) { }
     }
 
+    /** pizarra-106: cuántas lecturas de la base hizo este teléfono. Nunca tira. */
+    fun leidas(c: Context, que: String, n: Int) {
+        try { synchronized(this) {
+            val p = prefs(c)
+            p.edit().putString("lecturas", sumarLecturas(JSONObject(p.getString("lecturas", "{}") ?: "{}"), diaDelCupo(System.currentTimeMillis()), que, n).toString()).apply()
+        } } catch (e: Throwable) { }
+    }
+
+    /** pizarra-106: lo despertaron. Anota la hora y sube el parte ya (a lo sumo uno por minuto), así un chat ve QUIÉN contestó. */
+    fun desperto(c: Context) {
+        contar(c, "despertar.veces")
+        try { synchronized(this) {
+            val p = prefs(c); val m = JSONObject(p.getString("contadores", "{}") ?: "{}")
+            m.put("despertar.hora", (System.currentTimeMillis() / 1000).toInt()); p.edit().putString("contadores", m.toString()).apply()
+        } } catch (e: Throwable) { }
+        kotlin.concurrent.thread(name = "salud") { subir(c.applicationContext, ya = System.currentTimeMillis() - prefs(c).getLong("subido", 0L) >= DESPERTAR_SALUD_MS) }
+    }
+
     fun contadores(c: Context): Map<String, Int> = try {
         val m = JSONObject(prefs(c).getString("contadores", "{}") ?: "{}")
-        m.keys().asSequence().associateWith { m.optInt(it) }
+        m.keys().asSequence().associateWith { m.optInt(it) } + contadoresDeLecturas(JSONObject(prefs(c).getString("lecturas", "{}") ?: "{}"))
     } catch (e: Throwable) { emptyMap() }
 
     /** Lo de comunicación de la bitácora, los últimos SALUD_EVENTOS (lo llama Bitacora.anotar). */

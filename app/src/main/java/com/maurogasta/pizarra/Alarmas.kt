@@ -70,16 +70,16 @@ object Alarmas {
         set(v) = prefs(this).edit().putString("alertas", alertasAJson(v)).apply()
 
     /** Trae de la base, guarda y reprograma. En un hilo; nunca tira. */
-    fun sincronizar(c: Context, listo: ((String) -> Unit)? = null) {
+    fun sincronizar(c: Context, automatico: Boolean = false, listo: ((String) -> Unit)? = null) {
         val ctx = c.applicationContext
         thread {
             val msg = try {
                 val nube = Nube(ctx)
                 try { Cuentas.revisarPendientes(ctx) } catch (e: Throwable) { Bitacora.anotar(ctx, "cuentas: ${e.javaClass.simpleName}") }   // pizarra-95
-                if (nube.conSesion) try { Buzon.ponerAlDia(ctx, nube) } catch (e: Throwable) {
+                if (nube.conSesion && (!automatico || Despertar.toca(ctx, "avisos"))) try { Buzon.ponerAlDia(ctx, nube); Despertar.bajada(ctx, "avisos") } catch (e: Throwable) {
                     Bitacora.anotar(ctx, "avisos: " + (e.message ?: e.toString()).take(200)) }
                 if (!nube.conSesion) "sin sesión" else if (!nube.esTiempos) "sin alertas: no es una cuenta de Timón" else {
-                    val a = nube.alertas()
+                    val a = if (automatico && !Despertar.toca(ctx, "alertas", ALERTAS_CADA_MS)) ctx.alertasGuardadas else nube.alertas().also { Despertar.bajada(ctx, "alertas") }   // pizarra-106
                     ctx.alertasGuardadas = a
                     "${programar(ctx, a)} programada(s)"
                 }
@@ -238,8 +238,8 @@ class SincroTrabajo : JobService() {
         // pizarra-37: y las respuestas a los pedidos de Facebook, si este teléfono entró a Casa Verde.
         kotlin.concurrent.thread { try { Bodega.alDia(this) } catch (e: Throwable) {}; WhatsappPropio.pendientes(this); Responder.alDia(this); Charla.ponerAlDia(this) }
         // pizarra-20: y la agenda de la semana, si su widget está puesto.
-        AgendaWidget.actualizar(this, null)
-        Alarmas.sincronizar(this) { jobFinished(p, false) }
+        AgendaWidget.actualizar(this, null, automatico = true)
+        Alarmas.sincronizar(this, automatico = true) { jobFinished(p, false) }
         return true
     }
     override fun onStopJob(p: JobParameters) = true

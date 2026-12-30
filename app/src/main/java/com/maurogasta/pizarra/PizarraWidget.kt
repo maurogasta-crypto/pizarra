@@ -49,9 +49,9 @@ class PizarraWidget : AppWidgetProvider() {
 
     override fun onUpdate(contexto: Context, manager: AppWidgetManager, ids: IntArray) {
         dibujar(contexto)
-        actualizarDesdeLaRed(contexto, null)
+        actualizarDesdeLaRed(contexto, null, automatico = true)
         // pizarra-2: de paso, las alarmas de Tiempos (Alarmas.kt).
-        Alarmas.sincronizar(contexto)
+        Alarmas.sincronizar(contexto, automatico = true)
     }
 
     override fun onReceive(contexto: Context, intent: Intent) {
@@ -150,7 +150,9 @@ class PizarraWidget : AppWidgetProvider() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
         /** Trae las tareas, guarda la caché y redibuja. Nunca tira. */
-        fun actualizarDesdeLaRed(contexto: Context, pendiente: PendingResult?, conLuces: Boolean = true, tareas: List<Tarea>? = null) {
+        fun actualizarDesdeLaRed(contexto: Context, pendiente: PendingResult?, conLuces: Boolean = true, tareas: List<Tarea>? = null, automatico: Boolean = false) {
+            // pizarra-106: sin este widget puesto no se baja nada (como «Hoy» y «Mi agenda»).
+            if (AppWidgetManager.getInstance(contexto).getAppWidgetIds(ComponentName(contexto, PizarraWidget::class.java)).isEmpty()) { pendiente?.finish(); return }
             thread {
                 val cache = Cache(contexto)
                 try {
@@ -159,9 +161,11 @@ class PizarraWidget : AppWidgetProvider() {
                     // tiene que preguntar) y la sesión de remate queda tibia.
                     // pizarra-59: Despertar (cada 10 min) no pregunta: el cupo de Tuya.
                     if (conLuces) try { Luces(contexto).let { if (it.conSesion) it.luces() } } catch (e: Throwable) { }
-                    if (nube.conSesion) {
+                    if (nube.conSesion && automatico && !Despertar.toca(contexto, "tareas")) { /* pizarra-106: se bajaron hace poco */ }
+                    else if (nube.conSesion) {
                         cache.filas = paraLaPizarra(tareas ?: nube.tareas())   // pizarra-74: si las trajo Despertar, no se piden dos veces
                         cache.estado = "al día · " + hora()
+                        Despertar.bajada(contexto, "tareas")
                     } else {
                         cache.filas = emptyList()
                         cache.estado = "sin sesión"
