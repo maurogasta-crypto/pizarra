@@ -58,6 +58,7 @@ class PizarraWidget : AppWidgetProvider() {
         super.onReceive(contexto, intent)
         when (intent.action) {
             ACCION_ACTUALIZAR -> {
+                Guardado.borrar(contexto)   // pizarra-107: ⟳ trae todo de la base
                 Cache(contexto).estado = "Actualizando…"
                 dibujar(contexto)
                 actualizarDesdeLaRed(contexto, goAsync())

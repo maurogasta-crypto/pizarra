@@ -45,6 +45,7 @@ class AgendaWidget : AppWidgetProvider() {
     override fun onReceive(contexto: Context, intent: Intent) {
         super.onReceive(contexto, intent)
         if (intent.action == ACCION_AGENDA) {
+            Guardado.borrar(contexto)   // pizarra-107: ⟳ trae todo de la base
             CacheAgenda(contexto).estado = "Actualizando…"
             dibujar(contexto)
             actualizar(contexto, goAsync())

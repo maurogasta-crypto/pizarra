@@ -50,6 +50,8 @@ const val TODO_CADA_MS = 6 * 3600_000L
 // buzón entero, hubiera cambiado algo o no: hasta ~14.000 lecturas por teléfono y por día, y con cuatro, casi todo el cupo.
 // Lo que cambia llega por el aviso instantáneo; lo automático es sólo la red por si uno se pierde. Desde acá, lo automático
 // espera `AUTOMATICO_CADA_MS` desde la última bajada (las alertas, una hora). Queda en ~3.000 por teléfono: con 10, ~30.000.
+// pizarra-107 (el mismo día, Indice.kt): y lo que no cambió no se baja: una pasada sin cambios cuesta 1 lectura. Con unas 90 pasadas por
+// día y lo que de verdad cambia, ~1.000 por teléfono (calculado): con 10, ~10.000.
 // Cuánto lee de verdad cada teléfono lo dice `salud/` («lee.hoy», «lee.ayer»; Salud.kt).
 const val AUTOMATICO_CADA_MS = 3 * 3600_000L
 const val ALERTAS_CADA_MS = 55 * 60_000L
@@ -97,7 +99,7 @@ object Despertar {
     fun todo(c: Context) = partes(c, PARTES.toSet())
 
     /** Lo que trae el aviso instantáneo. */
-    fun por(c: Context, que: String?) = partes(c, partesDe(que))
+    fun por(c: Context, que: String?) { Indice.llegoAviso(c, que); partes(c, partesDe(que)) }   // pizarra-107: si el índice no explica el aviso, se baja igual
 
     /** Cada 10 minutos (CharlaReceptor). */
     fun periodico(c: Context) {
@@ -105,7 +107,8 @@ object Despertar {
         val ahora = System.currentTimeMillis()
         val cuales = partesPeriodicas(ahora, p.getLong("todo", 0L))
         if (cuales.size == PARTES.size) p.edit().putLong("todo", ahora).apply()
-        partes(c, cuales)
+        // pizarra-107: una lectura dice qué cambió desde la vez anterior, y eso se trae: un aviso perdido se nota en 10 minutos y no en horas.
+        partes(c, cuales + Indice.partesNuevas(c))
         // pizarra-78: el parte de salud, una vez por hora (Salud.kt).
         // pizarra-90: la versión nueva se busca también sin abrir la app (a lo sumo cada 6 h, Actualizar.kt).
         try { Actualizar.revisar(c.applicationContext) } catch (e: Throwable) { }

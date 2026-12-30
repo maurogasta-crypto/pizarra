@@ -98,7 +98,7 @@ fun lecturasDe(url: String, cuerpo: String, respuesta: String): Pair<String, Int
     val n = maxOf(1, UN_DOCUMENTO.findAll(respuesta).count())
     return when {
         url.endsWith(":runQuery") -> (COLECCION_PEDIDA.find(cuerpo)?.groupValues?.get(1) ?: "otra") to n
-        url.endsWith(":batchGet") -> "sueltas" to n
+        url.endsWith(":batchGet") -> (if (cuerpo.contains("cambios\"")) "indice" else "sueltas") to n
         else -> null
     }
 }

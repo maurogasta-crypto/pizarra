@@ -75,6 +75,7 @@ class Nube(contexto: Context) {
             .putString("mail", mail)
             .remove("casa").remove("casas").remove("casasVisto").remove("nombre")   // pizarra-101: son de la cuenta de antes
             .apply()
+        Guardado.borrar(ctx)   // pizarra-107: lo guardado era de la cuenta de antes
         idToken = j.getString("idToken")
         vence = System.currentTimeMillis() + 50 * 60 * 1000
         Instantaneo.iniciar(ctx) // pizarra-60: los temas de ESTA base
@@ -100,6 +101,7 @@ class Nube(contexto: Context) {
 
     fun salir() {
         prefs.edit().clear().apply()
+        Guardado.borrar(ctx)
         idToken = null
         Instantaneo.iniciar(ctx) // sin sesión, sin temas
     }
@@ -470,6 +472,23 @@ class Nube(contexto: Context) {
 
     /** Todo lo que sale a la base pasa por acá: si quien entró tiene su propia casa en Timón, el pedido va a la suya (Casa.kt). */
     private fun pedir(url: String, cuerpo: String, tipo: String, bearer: String?): String {
+        if (bearer == null || !esTiempos) return contando(url, cuerpo, tipo, bearer)
+        // pizarra-107 (Indice.kt): una escritura lleva la marca de lo que toca; una lectura sólo sale si esa marca cambió.
+        if (url == "$FS$BASE_DOCS:commit") try { return contando(url, conMarcas(cuerpo), tipo, bearer) } finally { Indice.olvidar() }
+        val clave = claveDePedido(url, cuerpo) ?: return contando(url, cuerpo, tipo, bearer)
+        val marca = try { marcas()?.let { it.de[clave] ?: "" } } catch (e: ErrorNube) { null }
+        // El buzón de quien tiene su casa vive afuera de ella: su índice no lo cuenta.
+        if (marca == null || (clave == "avisos" && enSuCasa)) return contando(url, cuerpo, tipo, bearer)
+        val pedido = "$uid|${prefs.getString("casa", "")}|$url|$cuerpo"
+        return Guardado.leer(ctx, clave, pedido, marca) ?: contando(url, cuerpo, tipo, bearer).also { Guardado.poner(ctx, clave, pedido, marca, it) }
+    }
+
+    /** pizarra-107: qué cambió y cuándo (`familia/cambios`). Una lectura; varios pedidos seguidos la comparten. */
+    fun marcas(): Marcas? = if (!conSesion || !esTiempos) null else Indice.de("$uid|${prefs.getString("casa", "")}") {
+        contando("$FS$BASE_DOCS:batchGet", JSONObject().put("documents", JSONArray().put("$BASE_DOCS/$DOC_CAMBIOS")).toString(), "application/json", token())
+    }
+
+    private fun contando(url: String, cuerpo: String, tipo: String, bearer: String?): String {
         val r = pedirSinContar(url, cuerpo, tipo, bearer)
         try { lecturasDe(url, cuerpo, r)?.let { (que, n) -> Salud.leidas(ctx, que, n) } } catch (e: Throwable) { }   // pizarra-106
         return r

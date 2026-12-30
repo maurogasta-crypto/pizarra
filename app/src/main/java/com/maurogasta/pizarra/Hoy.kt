@@ -182,6 +182,7 @@ class HoyWidget : AppWidgetProvider() {
         super.onReceive(contexto, intent)
         when (intent.action) {
             ACCION_HOY -> {
+                Guardado.borrar(contexto)   // pizarra-107: ⟳ trae todo de la base
                 CacheHoy(contexto).estado = "Actualizando…"
                 dibujar(contexto)
                 actualizar(contexto, goAsync())
