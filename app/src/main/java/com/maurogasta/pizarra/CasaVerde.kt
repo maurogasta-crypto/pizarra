@@ -155,6 +155,9 @@ class CuentaCasaVerde(contexto: Context) {
 
     fun salir() { prefs.edit().clear().apply(); idToken = null; Instantaneo.iniciar(ctx) }
 
+    /** La sesión, para el servidor de los avisos: desde el 10-ene-2027 no manda sin una cuenta (servidor/api/permiso.mjs de datos-taller). */
+    fun sesionParaElServidor(): String = token()
+
     private fun token(): String {
         idToken?.let { if (System.currentTimeMillis() < vence) return it }
         val refresh = prefs.getString("refresh", null) ?: throw ErrorNube("Entrá con tu cuenta de Casa Verde en los ajustes de Timón.", true)

@@ -165,7 +165,10 @@ class CuentasTest {
     @Test fun loQueRecibeLaPagina() {
         Cuentas.poner(c, "casapuntos", Sesion(C_LISTA, "a@b.co", "Ana", "u1", "r1", 100))
         Cuentas.poner(c, "escuela", Sesion(C_ESPERA, "a@b.co", "Ana", "u2", "r2", 100))
-        val d = CLIENTES["com.maurogasta.casapuntos"]!!.destinos
+        // pizarra-109: la llave de firma de Casa de Puntos es pública; recibe sólo la suya, nunca la de la escuela.
+        assertEquals(listOf("casapuntos"), CLIENTES["com.maurogasta.casapuntos"]!!.destinos.map { it.cuenta })
+        for ((p, cl) in CLIENTES) assertEquals("$p pide sólo la suya", 1, cl.destinos.size)
+        val d = listOf(DestinoWeb("casapuntos"), DestinoWeb("escuela"))   // más de una a la vez: Timón adentro (DESTINOS_TIMON)
         val (o, cuando) = Cuentas.paraLaPagina(c, d, 0)
         assertEquals("sólo la que tiene permiso", listOf("firebase:authUser:${cuenta("casapuntos")!!.clave}:[DEFAULT]"), o.keys().asSequence().toList())
         assertEquals(100L, cuando)

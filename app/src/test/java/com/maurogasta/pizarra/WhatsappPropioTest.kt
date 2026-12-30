@@ -16,6 +16,10 @@ class WhatsappPropioTest {
             .apply { if (wa != null) put("whatsapp", JSONObject().put("booleanValue", wa)); if (en != null) put("whatsappEn", s(en)) })))
     private fun a(h: Int, m: Int) = java.time.ZonedDateTime.of(2026, 12, 26, h, m, 0, 0, z).toInstant().toEpochMilli()
 
+    @Test fun elServidorRecibeLaSesion() {
+        val j = JSONObject(cuerpoWa("59811111111" to "1234567", "hola", "la-sesion"))
+        assertEquals("hola 59811111111 1234567 la-sesion", listOf("text", "phone", "apikey", "token").joinToString(" ") { j.getString(it) })
+    }
     @Test fun soloLaMarcada() {
         assertNull(alertaWaDe(resp(null))); assertNull(alertaWaDe(resp(false)))
         assertNull(alertaWaDe(JSONArray().put(JSONObject().put("missing", "x"))))

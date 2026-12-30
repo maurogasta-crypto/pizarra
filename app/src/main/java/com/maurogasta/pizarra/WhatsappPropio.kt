@@ -89,6 +89,10 @@ fun contactoWa(campos: JSONObject?): Pair<String, String>? {
     return if (tel.length < 8 || clave.isEmpty()) null else tel to clave
 }
 
+/** Lo que se le manda al servidor: el aviso, a quién, y la sesión de Casa Verde de quien lo manda (pizarra-109). */
+fun cuerpoWa(contacto: Pair<String, String>, texto: String, sesion: String): String =
+    JSONObject().put("text", texto).put("phone", contacto.first).put("apikey", contacto.second).put("token", sesion).toString()
+
 object WhatsappPropio {
     private fun prefs(c: Context) = c.getSharedPreferences("whatsapp-propio", Context.MODE_PRIVATE)
     private fun faltan(c: Context): Set<String> = prefs(c).getStringSet("faltan", emptySet()) ?: emptySet()
@@ -124,7 +128,7 @@ object WhatsappPropio {
             try { nube.marcarWa(id, marca, "no se supo si salió", x.updateTime) }
             catch (e: ErrorNube) { if (e.message.orEmpty().startsWith("Sin conexión")) throw e; anotar(c, id, false); return }
             val mal = if (contacto == null) "falta tu número o tu clave en Casa Verde → Mis avisos"
-                else try { falloWa(mandar(contacto, textoWa(x.alerta))) }
+                else try { falloWa(mandar(cuerpoWa(contacto, textoWa(x.alerta), cv.sesionParaElServidor()))) }
                 catch (e: java.net.ConnectException) { nube.marcarWa(id, "", "", null); return }      // no llegó a salir: se reintenta
                 catch (e: java.net.UnknownHostException) { nube.marcarWa(id, "", "", null); return }
                 catch (e: Exception) { "no se supo si salió" }                                        // pudo haber salido: no se repite
@@ -136,13 +140,13 @@ object WhatsappPropio {
         }
     }
 
-    private fun mandar(contacto: Pair<String, String>, texto: String): String {
+    private fun mandar(cuerpo: String): String {
         if (Nube.sinRed) throw java.net.ConnectException()
         val h = URL("$SERVIDOR/notify-whatsapp").openConnection() as HttpURLConnection
         try {
             h.requestMethod = "POST"; h.connectTimeout = 10_000; h.readTimeout = 25_000; h.doOutput = true
             h.setRequestProperty("Content-Type", "application/json")
-            h.outputStream.use { it.write(JSONObject().put("text", texto).put("phone", contacto.first).put("apikey", contacto.second).toString().toByteArray(Charsets.UTF_8)) }
+            h.outputStream.use { it.write(cuerpo.toByteArray(Charsets.UTF_8)) }
             return (if (h.responseCode in 200..299) h.inputStream else h.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
         } finally { h.disconnect() }
     }

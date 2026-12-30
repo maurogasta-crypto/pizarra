@@ -66,8 +66,9 @@ data class Cliente(val huella: String, val destinos: List<DestinoWeb>)
 val CLIENTES = mapOf(
     "com.maurogasta.casaverde" to Cliente("3C4372900949BB9237721B101338FB85088F1750DC3BBDEE271AEA9C84CF8005", listOf(DestinoWeb("casaverde"))),
     "com.maurogasta.casayourte" to Cliente("9F97D00393D0640181C7C658301A988A6475DF3E1D8D7AD94596717600765230", listOf(DestinoWeb("casayourte"))),
-    // Casa de Puntos abre adentro la ficha del día de la escuela, que es del mismo origen.
-    "com.maurogasta.casapuntos" to Cliente("8216C4E9FBCDE5B34A2A9F26E595E80550D1466F39C3C7A2380AF1AA818B0AF8", listOf(DestinoWeb("casapuntos"), DestinoWeb("escuela"))),
+    // pizarra-109: a Casa de Puntos, SÓLO la suya. Su llave de firma es pública (así lo decidió Mauro), o sea que la firma no alcanza para saber que es ella:
+    // otra app con el mismo nombre podría pedir. La de la escuela (fichas, fotos y evaluaciones de los chicos) se entra una vez adentro, con la cuenta de la casa.
+    "com.maurogasta.casapuntos" to Cliente("8216C4E9FBCDE5B34A2A9F26E595E80550D1466F39C3C7A2380AF1AA818B0AF8", listOf(DestinoWeb("casapuntos"))),
     "com.maurogasta.remate" to Cliente("94CC9A45226AED26270FADD31AB0689ABD8B7EC6AABFC5AE8A752B17190F08C1", listOf(DestinoWeb("remate"))),
     "com.maurogasta.panel" to Cliente("FEADA876FDC18C4CB3E45829E479908E5D2C1D27B8750889419803735136780B", listOf(DestinoWeb("panel"))),
     "com.maurogasta.bandomaps.alumno" to Cliente("1F93670E5BF6AB761EAE882E8534C200C042F5F52CFFEC0F3594C8A5A2F5B7EF", listOf(DestinoWeb("bandomaps"))),
