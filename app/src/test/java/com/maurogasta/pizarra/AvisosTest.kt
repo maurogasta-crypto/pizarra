@@ -42,6 +42,14 @@ class AvisosTest {
         assertEquals(listOf("b"), paraNotificar(a, setOf("d"), ahora).map { it.id })
     }
 
+    @Test fun loQueNoApuraQuedaEnLaLista_sinSonar() {   // pizarra-105
+        val ahora = java.time.Instant.parse("2026-12-29T12:00:00Z").toEpochMilli()
+        val l = listOf("urgente", "importante", "llegada", "pedido", "recordatorio", "prueba", "novedades", "resumen").map { Aviso(it, "tiempos", it, "x", "2026-12-29T11:00:00Z", false) }
+        assertEquals(listOf("urgente", "importante", "llegada", "pedido", "recordatorio", "prueba"), paraNotificar(l, emptySet(), ahora).map { it.id })
+        val f = generateSequence(java.io.File("").absoluteFile) { it.parentFile }.map { java.io.File(it, "datos-taller/herramientas/avisos.mjs") }.firstOrNull { it.exists() } ?: return
+        assertTrue("la lista de avisos.mjs es otra", f.readText().contains("CALLADOS = new Set([" + TEMAS_CALLADOS.joinToString(", ") { "\"$it\"" } + "])"))
+    }
+
     @Test fun marcarLeído_tocaUnSoloCampo() {
         val w = cuerpoLeido("projects/p/databases/(default)/documents", "a").getJSONArray("writes").getJSONObject(0)
         assertEquals("projects/p/databases/(default)/documents/avisos/a", w.getJSONObject("update").getString("name"))

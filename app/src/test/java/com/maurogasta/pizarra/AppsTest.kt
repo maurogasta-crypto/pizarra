@@ -29,7 +29,7 @@ class AppsTest {
 
     @Test fun unAvisoParaUnTelefonoSuenaSoloEnEse() {
         val hoy = instante("2026-12-23T12:00:00Z")!!
-        fun a(id: String, aparato: String) = Aviso(id, "tiempos", "novedades", "x", "2026-12-23T11:00:00Z", false, aparato)
+        fun a(id: String, aparato: String) = Aviso(id, "tiempos", "urgente", "x", "2026-12-23T11:00:00Z", false, aparato)
         val l = listOf(a("todos", ""), a("quince", "yo|15"), a("viejo", "yo|Redmi 15"))
         val renombres = mapOf("yo|Redmi 15" to "15")
         assertEquals(listOf("todos", "quince", "viejo"), paraNotificar(l, emptySet(), hoy, "yo|15", renombres).map { it.id })

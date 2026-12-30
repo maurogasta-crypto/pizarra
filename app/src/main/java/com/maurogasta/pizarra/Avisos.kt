@@ -67,7 +67,7 @@ data class Aviso(val id: String, val sitio: String, val tema: String, val texto:
                  /** pizarra-91 (reglas v30): «uid|teléfono» si va a UNO solo; vacío, a todos los de esa persona. */
                  val aparato: String = "")
 
-private val ICONO = mapOf("urgente" to "⚠️", "llegada" to "🏡", "novedades" to "🔔", "pedido" to "💬",
+private val ICONO = mapOf("urgente" to "⚠️", "importante" to "💬", "llegada" to "🏡", "novedades" to "🔔", "pedido" to "💬",
     "resumen" to "📋", "recordatorio" to "⏰", "prueba" to "🔧")
 fun iconoTema(t: String) = ICONO[t] ?: "🔔"
 
@@ -101,13 +101,17 @@ fun cuerpoLeido(docs: String, id: String): JSONObject = JSONObject().put("writes
     .put("updateMask", JSONObject().put("fieldPaths", JSONArray().put("leido")))
     .put("currentDocument", JSONObject().put("exists", true))))
 
+/** pizarra-105 (Mauro, 29-dic: Timón está para «despertar los teléfonos y poder alertar y avisar de cosas importantes»):
+ *  estos temas quedan en la lista, sin sonar. La misma lista está en `avisos.mjs` de datos-taller (`CALLADOS`). */
+val TEMAS_CALLADOS = setOf("novedades", "resumen")
+
 /** Los que hay que mostrar como notificación: sin leer y que este teléfono
  *  todavía no mostró. Los de más de 3 días no se notifican (quedan en la lista):
  *  una app recién instalada no puede llenar la barra con lo de la semana pasada. */
 fun paraNotificar(avisos: List<Aviso>, yaMostrados: Set<String>, ahora: Long, esteAparato: String = "",
                   renombres: Map<String, String> = emptyMap()): List<Aviso> = avisos.filter { a ->
     // pizarra-91: el que va a otro teléfono queda en la lista, pero acá no suena.
-    (a.aparato.isEmpty() || esteAparato.isEmpty() || nombreAlDia(a.aparato, renombres) == esteAparato) && !a.leido && a.id !in yaMostrados && (instante(a.creado)?.let { ahora - it < 3 * 24 * 3600 * 1000L } ?: false)
+    (a.aparato.isEmpty() || esteAparato.isEmpty() || nombreAlDia(a.aparato, renombres) == esteAparato) && a.tema !in TEMAS_CALLADOS && !a.leido && a.id !in yaMostrados && (instante(a.creado)?.let { ahora - it < 3 * 24 * 3600 * 1000L } ?: false)
 }
 
 fun instante(iso: String): Long? = try { java.time.Instant.parse(iso).toEpochMilli() } catch (e: Exception) { null }
