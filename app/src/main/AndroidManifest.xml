@@ -27,17 +27,7 @@
     <!-- pizarra-6: la sirena es un servicio en primer plano que reproduce el sonido de alarma -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <!-- pizarra-70: el enlace CERCA, sin datos (Enlace.kt): el wi-fi de la casa (NSD) y el
-         Bluetooth del auto, sólo con teléfonos emparejados. -->
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
-
-    <!-- pizarra-70: para ver la firma de la app de la Hilux (EnlaceProveedor). -->
+    <!-- pizarra-70: para ver la firma de la app de la Hilux (CamionetaProveedor). -->
     <queries>
         <package android:name="uy.gasta.sitd_hilux" />
         <!-- pizarra-91: las apps que un aviso puede abrir (APPS_PROPIAS de Abrir.kt). -->
@@ -360,14 +350,8 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
-        <!-- pizarra-70: el enlace cerca: escucha siempre, con su notificación fija. -->
-        <service
-            android:name=".EnlaceServicio"
-            android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
-
         <!-- pizarra-73: «Compartir → Mandar a otro teléfono» desde cualquier app (Compartir.kt):
-             cerca por el enlace, sin datos; lejos por la charla. -->
+             por la charla. -->
         <activity
             android:name=".EnviarActivity"
             android:exported="true"
@@ -387,16 +371,12 @@
             </intent-filter>
         </activity>
 
-        <receiver
-            android:name=".GuardarReceptor"
-            android:exported="false" />
-
         <!-- pizarra-81: «Copiar» en el aviso de un mensaje. -->
         <receiver
             android:name=".CopiarReceptor"
             android:exported="false" />
 
-        <!-- pizarra-71: el handy cerca (Radio.kt) y lo que manda el detector, cerca o lejos. -->
+        <!-- El handy de una conversación (Radio.kt) y el viaje de la camioneta en vivo (Camioneta.kt). -->
         <activity
             android:name=".RadioActivity"
             android:exported="false"
@@ -413,7 +393,7 @@
 
         <!-- pizarra-70: la puerta local; sólo atiende a la app de la Hilux, por paquete y firma. -->
         <provider
-            android:name=".EnlaceProveedor"
+            android:name=".CamionetaProveedor"
             android:authorities="com.maurogasta.pizarra.enlace"
             android:exported="true" />
 

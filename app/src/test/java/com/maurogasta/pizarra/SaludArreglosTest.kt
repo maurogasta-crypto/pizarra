@@ -26,12 +26,4 @@ class SaludArreglosTest {
         assertTrue(motivoDeError(RuntimeException("x".repeat(300) + "\nmás")).length <= 100)
         assertFalse(motivoDeError(RuntimeException("a\nb")).contains("\n"))
     }
-
-    @Test fun elVigia_mideConElRelojQueNoCorreDormido() {
-        val f = java.io.File("src/main/java/com/maurogasta/pizarra/EnlaceServicio.kt").readText()
-        assertTrue(f.contains("fun relojDelVigia(): Long = SystemClock.uptimeMillis()"))
-        assertTrue(f.contains("val ahora = relojDelVigia()"))
-        assertTrue(f.contains("c.ultimo = relojDelVigia()"))
-        assertFalse("el vigía no vuelve al reloj de pared", Regex("estaMuda\\(c\\.ultimo, System").containsMatchIn(f))
-    }
 }

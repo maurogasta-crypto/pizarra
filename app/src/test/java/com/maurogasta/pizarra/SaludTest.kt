@@ -1,6 +1,5 @@
 package com.maurogasta.pizarra
 
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,23 +12,6 @@ class SaludTest {
 
     private fun m(id: String, de: String, tel: String, creado: String, para: String = "") =
         Mensaje(id, de, "x", tel, "texto", creado, para = para)
-
-    @Test fun huecosDeVoz_cuentaRondasYTrozosPerdidos() {
-        val v = mutableMapOf<String, Pair<String, Int>>()
-        assertEquals(true to 0, huecosDeVoz(v, "flor", "r1", 0))
-        assertEquals(false to 0, huecosDeVoz(v, "flor", "r1", 1))
-        assertEquals("faltaron el 2 y el 3", false to 2, huecosDeVoz(v, "flor", "r1", 4))
-        assertEquals("ronda nueva que empieza por el 1: se perdió el 0", true to 1, huecosDeVoz(v, "flor", "r2", 1))
-        assertEquals("otro que habla lleva su cuenta", true to 0, huecosDeVoz(v, "mauro", "r9", 0))
-        assertEquals("un trozo repetido no resta", false to 0, huecosDeVoz(v, "flor", "r2", 1))
-    }
-
-    @Test fun acuses_vanASuContador() {
-        assertEquals("voz.acuse.escucho", contadorDeAcuse(JSONObject().put("que", "voz").put("como", "la escuchó")))
-        assertEquals("voz.acuse.noSono", contadorDeAcuse(JSONObject().put("que", "voz").put("como", "no sonó: en llamada")))
-        assertEquals("archivo.acuse", contadorDeAcuse(JSONObject().put("que", "archivo")))
-        assertEquals("acuse.otro", contadorDeAcuse(JSONObject()))
-    }
 
     @Test fun recibidos_sonLosParaEsteAparatoDeLaSemana() {
         val ms = listOf(
@@ -45,7 +27,7 @@ class SaludTest {
 
     @Test fun elParte_tieneLaFormaDeLaRegla_ySinContenido() {
         val w = cuerpoSalud("projects/p/databases/(default)/documents", "yo", "Redmi/15", "pizarra-78",
-            mapOf("voz.rondasMandadas" to 3), listOf("a"), listOf("enlace: conectado"), "2026-10-28T17:00:00Z", "apagado")
+            mapOf("voz.rondasMandadas" to 3), listOf("a"), listOf("handy: no salió"), "2026-10-28T17:00:00Z", "apagado")
             .getJSONArray("writes").getJSONObject(0)
         assertTrue(w.getJSONObject("update").getString("name").endsWith("/salud/yo|Redmi-15"))
         val f = w.getJSONObject("update").getJSONObject("fields")
@@ -55,7 +37,7 @@ class SaludTest {
     }
 
     @Test fun soloLoDeComunicacion_vaAlParte() {
-        assertTrue(esDeComunicacion("enlace: se cortó con Note"))
+        assertTrue(esDeComunicacion("camioneta: salió un aviso"))
         assertTrue(esDeComunicacion("handy: no salió"))
         assertFalse(esDeComunicacion("alarma: sonó"))
         val b = java.io.File("src/main/java/com/maurogasta/pizarra/Bitacora.kt").readText()

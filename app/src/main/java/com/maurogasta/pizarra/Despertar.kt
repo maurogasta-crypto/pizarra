@@ -60,9 +60,9 @@ const val ALERTAS_CADA_MS = 55 * 60_000L
 fun tocaAutomatico(ahora: Long, ultima: Long, cada: Long = AUTOMATICO_CADA_MS): Boolean = ultima == 0L || ahora - ultima >= cada || ultima > ahora
 
 /** Las partes que se pueden poner al día por separado. */
-val PARTES = listOf("llamadas", "mensajes", "tareas", "agenda", "alarmas", "enlace", "hoy")
+val PARTES = listOf("llamadas", "mensajes", "tareas", "agenda", "alarmas", "camioneta", "hoy")
 // pizarra-84: «hoy» es UNA lectura (el documento que arma Timón): va con lo barato.
-private val BARATAS = setOf("llamadas", "mensajes", "enlace", "hoy")
+private val BARATAS = setOf("llamadas", "mensajes", "camioneta", "hoy")
 
 /** Qué partes trae un aviso, según lo que cambió (`que` de despertar.mjs). Lo desconocido trae todo. */
 fun partesDe(que: String?): Set<String> = when (que) {
@@ -73,7 +73,7 @@ fun partesDe(que: String?): Set<String> = when (que) {
     "alertas" -> setOf("alarmas", "agenda")
     "avisos", "plata" -> setOf("alarmas", "mensajes")     // los avisos de Claude viven en el buzón (Alarmas); el widget Mensajes los muestra
     "reservas", "pedidos" -> emptySet()                   // pizarra-94: lo de Casa Verde llega por «Hoy», que arma Timón (y despierta con «tareas»)
-    "todo" -> setOf("enlace", "mensajes")                 // lo usa el enlace lejos (pizarra-71)
+    "todo" -> setOf("camioneta", "mensajes")              // lo usan los avisos de la camioneta (Camioneta.kt)
     else -> PARTES.toSet()
 }
 
@@ -140,7 +140,7 @@ object Despertar {
         }
         if ("alarmas" in ya) try { Alarmas.sincronizar(app) } catch (e: Throwable) { }
         if ("hoy" in ya) try { HoyWidget.actualizar(app, null) } catch (e: Throwable) { }   // pizarra-84: el widget «Hoy»
-        if ("enlace" in ya) try { EnlaceLejos.ponerAlDia(app) } catch (e: Throwable) { }   // pizarra-71: lo que dejó la otra Pizarra por internet
+        if ("camioneta" in ya) kotlin.concurrent.thread(name = "camioneta") { try { Camioneta.ponerAlDia(app) } catch (e: Throwable) { } }   // Camioneta.kt: lo que dejó la app de la Hilux
     }
 
     private fun conTareasCompartidas(app: Context) {

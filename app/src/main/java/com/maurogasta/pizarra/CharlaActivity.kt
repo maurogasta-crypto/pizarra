@@ -481,11 +481,6 @@ class CharlaActivity : Activity() {
             llamadas.addView(boton("Que la llamada aparezca con el teléfono bloqueado", lleno = false) { Llamadas.pedirPantallaCompleta(this) })
         lista.addView(llamadas)
 
-        val cerca = caja()
-        cerca.addView(texto("Sin internet: " + if (EnlaceAjustes.prendido(this)) "prendido" else "apagado", 17f).apply { setPadding(0, dp(12), 0, 0) })
-        cerca.addView(nota("Handy y archivos entre dos teléfonos cercanos, por el wi-fi de la casa o el Bluetooth del auto."))
-        cerca.addView(boton("Cambiarlo en los ajustes de Timón", lleno = false) { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
-        lista.addView(cerca)
         lista.addView(texto(AVISO_CLAUDE_LEE, 14f, t.gris).apply { setPadding(dp(4), 0, dp(4), dp(16)) })
     }
 

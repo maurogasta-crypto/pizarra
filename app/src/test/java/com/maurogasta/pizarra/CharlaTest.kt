@@ -125,7 +125,7 @@ class CharlaTest {
         val a = abrir().get()
         a.boton("Ajustes de mensajes").performClick(); quieto()
         val t = a.dice()
-        assertTrue(t.toString(), "A15" in t && "Llamadas" in t && "Que los audios suenen al llegar" in t && t.any { it.startsWith("Sin internet: ") })
+        assertTrue(t.toString(), "A15" in t && "Llamadas" in t && "Que los audios suenen al llegar" in t && t.none { it.startsWith("Sin internet") })
         assertFalse("las llamadas vienen apagadas", Congelado.llamadas(c))
         capturar(a.window.decorView, "ajustes")
         a.boton("Volver").performClick(); quieto(); assertTrue("Mensajes" in a.dice())

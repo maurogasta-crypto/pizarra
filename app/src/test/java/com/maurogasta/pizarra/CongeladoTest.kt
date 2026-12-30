@@ -20,7 +20,7 @@ class CongeladoTest {
     @Test fun loCongeladoVieneApagado() {
         assertFalse("las llamadas nacen apagadas", Congelado.llamadas(c))
         assertFalse("el lector nace apagado", Congelado.lector(c))
-        assertFalse("el enlace cerca nace apagado", EnlaceAjustes.prendido(c))
+        assertFalse("los avisos de la camioneta nacen apagados", CamionetaAjustes.prendido(c))
     }
 
     @Test fun elInterruptorQueda() {

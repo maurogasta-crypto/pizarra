@@ -7,8 +7,7 @@ import android.content.Context
 // `datos`), apagado POR DEFECTO desde pizarra-83 (15-nov-2026; Mauro, 10-nov:
 // «apagados por defecto, sin borrar», hasta que lo central ande).
 //
-//  · El enlace cerca (el handy por wi-fi y Bluetooth) ya nacía apagado:
-//    EnlaceAjustes.prendido arranca en false y tiene su casilla.
+//  · (La conexión cerca, por wi-fi y Bluetooth, ya no existe: pizarra-108.)
 //  · Las LLAMADAS entre Pizarras: sin prenderlas, una entrante no suena (la
 //    llamada queda en la base y quien llamó la cancela solo: nada se pierde)
 //    y una saliente no arranca, diciendo por qué.
@@ -16,8 +15,8 @@ import android.content.Context
 //    accesibilidad esté dado de alta en Android, sin prenderlo acá no se lee
 //    ni se registra nada.
 //
-// Nada se borra: cada cosa tiene su casilla a la vista en la pantalla del
-// enlace. El interruptor es POR TELÉFONO y una actualización no lo toca:
+// Nada se borra: cada cosa tiene su casilla a la vista en los
+// ajustes. El interruptor es POR TELÉFONO y una actualización no lo toca:
 // quien lo prendió una vez lo tiene prendido.
 // ─────────────────────────────────────────────────────────────────────────────
 object Congelado {

@@ -177,7 +177,7 @@ class MainActivity : Activity() {
             !nube.conSesion -> pintarEntrada()
             nube.esTiempos -> { pintarAvisos(); pintarEleccion(); val antes = nube.enSuCasa
                 thread { val ahora = try { nube.averiguarCasa() } catch (e: Throwable) { antes }; if (ahora != antes) runOnUiThread { pintar() } } }
-            else -> { pintarAvisos(); pintarEnlace(); pintarCuenta() }
+            else -> { pintarAvisos(); pintarTelefono(); pintarCuenta() }
         }
     }
 
@@ -544,7 +544,7 @@ class MainActivity : Activity() {
         else raiz.addView(boton("＋ Widget «Hoy»") { ponerWidget(HoyWidget::class.java) })
         pintarPliegue()
         // pizarra-101: quien tiene su casa aparte no ve nada que lea su teléfono ni que pida un permiso especial.
-        if (!nube.enSuCasa) { pintarBodega(); pintarCasaVerde(); pintarLuces(); pintarEnlace() }
+        if (!nube.enSuCasa) { pintarBodega(); pintarCasaVerde(); pintarLuces(); pintarTelefono() }
         raiz.addView(texto("Entraste como ${nube.mail ?: "—"} · $SELLO", 12f, "#6F757B"))
         raiz.addView(boton("🩺 Mandar diagnóstico a Claude") { mandarDiagnostico() })
         raiz.addView(boton("Salir") {
@@ -557,16 +557,12 @@ class MainActivity : Activity() {
         cargar()
     }
 
-    /* ── pizarra-70: el enlace CERCA, sin datos (Enlace.kt, general:C4) ──
-       Dos Pizarras con el mismo código se hablan por el wi-fi de la casa o por
-       Bluetooth en el auto, sin internet. El resultado se dice AL LADO. */
-    private fun pintarEnlace() {
-        raiz.addView(subtitulo("📡 Enlace cerca (sin datos)"))
-        raiz.addView(texto("Para que tus teléfonos con Timón se avisen y se hablen: en la casa por el mismo wi-fi y en el auto por Bluetooth, sin datos; lejos, por internet. Los que entraron con una cuenta de Timón (la tuya o la de Florencia) se reconocen solos: no hace falta ningún código. Para el auto, emparejá los dos teléfonos UNA vez en los ajustes de Bluetooth de Android. Conviene dejarle a Timón la batería «sin restricciones».", 13f, "#9AA0A6"))
+    /* ── Este teléfono: su nombre, los avisos de la camioneta (Camioneta.kt) y lo que viene apagado (Congelado.kt) ── */
+    private fun pintarTelefono() {
+        raiz.addView(subtitulo("📱 Este teléfono"))
         val dice = texto("", 14f, "#E8D3A2")
-        fun estado() { dice.text = if (EnlaceAjustes.prendido(this)) "Estado: ${EnlaceServicio.estado}" else "Apagado." }
         // pizarra-75 (Mauro: «un nombre más distintivo de cada dispositivo y un color diferente»).
-        val nombre = texto("📱 Este teléfono se llama «${nombreDelTelefono(this)}» para los otros teléfonos.", 15f, "#F2F2F2")
+        val nombre = texto("Se llama «${nombreDelTelefono(this)}» para los otros teléfonos.", 15f, "#F2F2F2")
         raiz.addView(nombre)
         val nuevoNombre = campo("Nombre nuevo (ej.: Note 9 · Hilux)", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS)
         raiz.addView(nuevoNombre)
@@ -574,25 +570,23 @@ class MainActivity : Activity() {
             val n = aliasValido(nuevoNombre.text.toString())
             if (n == null) { dice.text = "Un nombre de 2 a 40 letras, sin «|»."; return@boton }
             ponerAlias(this, n); Bitacora.anotar(this, "teléfono: nombre nuevo")
-            nombre.text = "📱 Este teléfono se llama «$n» para los otros teléfonos."
+            nombre.text = "Se llama «$n» para los otros teléfonos."
             // pizarra-80: el nombre nuevo se publica y los demás lo ven en su próxima puesta al día.
             dice.text = "Listo. Los otros teléfonos lo van a ver con este nombre, y lo que le manden al nombre viejo le llega igual."
             thread { try { Charla.ponerAlDia(applicationContext) } catch (e: Throwable) { Bitacora.anotar(applicationContext, "nombre: ${e.javaClass.simpleName}") } }
-            if (EnlaceAjustes.prendido(this)) { EnlaceServicio.detener(this); EnlaceServicio.arrancar(this) }
         })
-        val prender = CheckBox(this).apply {
-            text = "Prender el enlace en este teléfono"
-            textSize = 15f
-            setTextColor(Color.parseColor("#F2F2F2"))
-            isChecked = EnlaceAjustes.prendido(this@MainActivity)
+        raiz.addView(dice)
+        raiz.addView(CheckBox(this).apply {
+            text = "🚙 Avisos de la camioneta"
+            textSize = 15f; setTextColor(Color.parseColor("#F2F2F2"))
+            isChecked = CamionetaAjustes.prendido(this@MainActivity)
             setOnCheckedChangeListener { _, si ->
-                EnlaceAjustes.prender(this@MainActivity, si)
-                Bitacora.anotar(this@MainActivity, "enlace: ${if (si) "prendido" else "apagado"}")
-                if (si) { permisosEnlace(); EnlaceServicio.arrancar(this@MainActivity) } else EnlaceServicio.detener(this@MainActivity)
-                estado()
+                CamionetaAjustes.prender(this@MainActivity, si)
+                Bitacora.anotar(this@MainActivity, "camioneta: avisos ${if (si) "prendidos" else "apagados"}")
             }
-        }
-        raiz.addView(prender)
+        })
+        raiz.addView(texto("Cuando empieza o termina un viaje de la Hilux, o mide algo raro. Por internet: prendelo en el teléfono que va en la camioneta y en los que quieren enterarse.", 12f, "#6F757B"))
+        raiz.addView(boton("🚙 Ver el viaje en vivo") { startActivity(Intent(this, EnVivoActivity::class.java)) })
         // pizarra-83: lo congelado del plan «Timón» (§ 5 de ARQUITECTURA.md de datos): las
         // llamadas y el lector de Facebook vienen APAGADOS; su interruptor vive acá, a la vista.
         raiz.addView(CheckBox(this).apply {
@@ -614,63 +608,6 @@ class MainActivity : Activity() {
             }
         })
         raiz.addView(texto("Las llamadas y el lector vienen apagados (plan Timón, 10-nov) hasta que lo central ande: se prenden acá cuando hagan falta.", 12f, "#6F757B"))
-        // pizarra-75 (Mauro: «el código no creo que sea necesario dentro de aplicaciones que ya traen un usuario
-        // y un logueo»): la llave sale de la cuenta. El código a mano queda para un teléfono sin cuenta de Tiempos.
-        val llave = texto(if (EnlaceAjustes.porCuenta(this) != null) "🔐 Se reconoce con tu cuenta de Timón: sin código." else "🔐 Todavía no trajo la llave de la cuenta.", 14f, "#A8D5A2")
-        raiz.addView(llave)
-        if (EnlaceAjustes.porCuenta(this) == null && !EnlaceAjustes.usaAMano(this)) thread {
-            val r = EnlaceAjustes.traerDeLaCuenta(this)
-            runOnUiThread { llave.text = if (r == null) "🔐 Se reconoce con tu cuenta de Timón: sin código." else "🔐 $r" }
-        }
-        val avanzado = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        raiz.addView(boton("Avanzado: un teléfono sin cuenta de Timón") { avanzado.visibility = if (avanzado.visibility == View.GONE) View.VISIBLE else View.GONE })
-        avanzado.addView(texto("Sólo si uno de los teléfonos no tiene cuenta de Timón: las dos tienen que usar el MISMO código a mano.", 13f, "#E8D3A2"))
-        avanzado.addView(CheckBox(this).apply {
-            text = "Usar el código a mano en este teléfono"; textSize = 14f; setTextColor(Color.parseColor("#F2F2F2"))
-            isChecked = EnlaceAjustes.usaAMano(this@MainActivity)
-            setOnCheckedChangeListener { _, si -> EnlaceAjustes.usarAMano(this@MainActivity, si); if (EnlaceAjustes.prendido(this@MainActivity)) { EnlaceServicio.detener(this@MainActivity); EnlaceServicio.arrancar(this@MainActivity) } }
-        })
-        avanzado.addView(texto("El código del enlace en este teléfono: ${codigoParaLeer(EnlaceAjustes.aMano(this))}", 15f, "#F2F2F2"))
-        val otro = campo("Código del otro teléfono", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS)
-        avanzado.addView(otro)
-        avanzado.addView(boton("Usar ese código") {
-            if (!EnlaceAjustes.usarCodigo(this, otro.text.toString())) { dice.text = "Eso no es un código: son 10 letras y números, como el que muestra el otro teléfono."; return@boton }
-            Bitacora.anotar(this, "enlace: usa el código de otra Pizarra")
-            if (EnlaceAjustes.prendido(this)) { EnlaceServicio.detener(this); EnlaceServicio.arrancar(this) }
-            pintar()
-        })
-        raiz.addView(avanzado)
-        val fila = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fila.addView(boton("Probar") {
-            if (!EnlaceAjustes.prendido(this)) { dice.text = "Primero prendé el enlace."; return@boton }
-            EnlaceServicio.enviar(this, org.json.JSONObject().put("v", VERSION_ENLACE).put("app", "pizarra").put("tipo", "prueba")
-                .put("texto", "Prueba del enlace").put("t", System.currentTimeMillis()).put("de", nombreDelTelefono(this)))
-            dice.text = "Mandé una prueba. En el otro teléfono tiene que aparecer un aviso. Estado: ${EnlaceServicio.estado}"
-            // pizarra-72: la otra contesta; si en 6 s no contestó, se dice por qué puede ser.
-            val desde = System.currentTimeMillis()
-            dice.postDelayed({
-                dice.text = if (EnlaceServicio.ultimoAcuseEn >= desde) EnlaceServicio.ultimoAcuse
-                else "El otro teléfono no contestó. Estado: ${EnlaceServicio.estado}. Mirá que las dos tengan el enlace prendido y estén en el mismo wi-fi (o emparejadas por Bluetooth)."
-            }, 6_000)
-        })
-        raiz.addView(fila)
-        // pizarra-71: la radio (cerca, en vivo) y lo que manda el detector (cerca o por internet).
-        val fila2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fila2.addView(boton("📻 Handy cerca") { startActivity(Intent(this, RadioActivity::class.java)) })
-        fila2.addView(boton("🚙 En vivo") { startActivity(Intent(this, EnVivoActivity::class.java)) })
-        raiz.addView(fila2)
-        raiz.addView(dice)
-        estado()
-    }
-
-    /** Bluetooth (Android 12+) y notificaciones: sin el primero el auto no conecta; sin el segundo no se ve nada. */
-    private fun permisosEnlace() {
-        val faltan = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
-            faltan.add(Manifest.permission.BLUETOOTH_CONNECT)
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            faltan.add(Manifest.permission.POST_NOTIFICATIONS)
-        if (faltan.isNotEmpty()) requestPermissions(faltan.toTypedArray(), 43)
     }
 
     /* ── pizarra-9: los mensajes de Airbnb a la bodega (Bodega.kt) ──

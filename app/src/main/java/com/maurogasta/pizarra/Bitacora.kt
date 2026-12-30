@@ -41,12 +41,13 @@ class App : Application() {
         try { Charla.agendar(this) } catch (e: Throwable) { }
         // pizarra-60: el aviso instantáneo (Firebase Cloud Messaging), suscripto al tema de su base.
         try { Instantaneo.iniciar(this) } catch (e: Throwable) { }
+        CamionetaAjustes.limpiarLoDeCerca(this)   // pizarra-108: lo que dejó la conexión cerca
     }
 }
 
 // El MISMO que versionName de app/build.gradle.kts (el banco los compara: SelloTest).
 // Hasta pizarra-82 eran dos números sueltos y divergieron: la app instalada decía 80 siendo 82.
-const val SELLO = "pizarra-107"
+const val SELLO = "pizarra-108"
 
 /** Lo que el guardián espera a que la pantalla conteste. */
 const val ESPERA_GUARDIAN = 5000L

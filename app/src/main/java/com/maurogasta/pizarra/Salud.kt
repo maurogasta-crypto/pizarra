@@ -16,14 +16,12 @@ import org.json.JSONObject
 // teléfono. Este parte lo cuenta, una vez por hora, en `salud/<uid>|<aparato>`
 // de Tiempos (reglas v24), y `charla.mjs salud` de `datos` lo cruza con lo
 // mandado. Lleva:
-//   · CONTADORES: rondas de handy cerca mandadas y oídas, sus huecos (trozos
-//     que no llegaron), los acuses («la escuchó» / «no sonó: …»), cortes de la
-//     conexión cerca, otro código, audios mandados y fallidos, handy por
-//     internet que sonó o no (y por qué);
+//   · CONTADORES: audios mandados y fallidos, handy que sonó o no (y por qué),
+//     lecturas de la base y cuántas veces lo despertaron;
 //   · RECIBIDOS: los ids de los mensajes para este aparato de los últimos 7
 //     días que están en su lista (así se ve si alguno no llegó);
-//   · EVENTOS: los renglones de la bitácora que son de comunicación (enlace,
-//     radio, handy, mensajes, llamada, archivo, despertar), los últimos 40.
+//   · EVENTOS: los renglones de la bitácora que son de comunicación (camioneta,
+//     handy, mensajes, llamada, archivo, despertar), los últimos 40.
 // NUNCA lleva texto de un mensaje ni sonido: sólo ids, números y lo que la
 // bitácora ya anota (que tampoco lleva contenido). Cupo: una escritura por hora
 // por teléfono (240 por día con 10), y lo lee el agente al auditar.
@@ -36,7 +34,7 @@ const val SALUD_EVENTOS = 40
 const val SALUD_RECIBIDOS = 80
 const val COLECCION_SALUD = "salud"
 /** Lo que de la bitácora es de comunicación. */
-private val PREFIJOS_COMUNICACION = listOf("enlace", "radio", "handy", "mensajes", "llamada", "archivo", "despertar", "compartir", "actualizar")
+private val PREFIJOS_COMUNICACION = listOf("camioneta", "handy", "mensajes", "llamada", "archivo", "despertar", "compartir", "actualizar")
 
 fun esDeComunicacion(renglon: String): Boolean = PREFIJOS_COMUNICACION.any { renglon.startsWith(it) }
 
@@ -65,29 +63,6 @@ fun cuerpoSalud(docs: String, uid: String, dispositivo: String, sello: String, c
 
 /** El id del parte: el aparato de esa cuenta. Sin «/», que partiría la ruta. */
 fun idSalud(uid: String, dispositivo: String) = (uid + "|" + dispositivo).replace("/", "-").take(120)
-
-/**
- * pizarra-78: la voz que llega, ronda por ronda: devuelve si empezó una ronda nueva y cuántos trozos se
- * perdieron antes de éste. [visto] guarda, por quien habla, su ronda y el trozo que se esperaba.
- */
-fun huecosDeVoz(visto: MutableMap<String, Pair<String, Int>>, de: String, ronda: String, n: Int): Pair<Boolean, Int> {
-    val (r, esperado) = visto[de] ?: ("" to 0)
-    val nueva = r != ronda
-    val desde = if (nueva) 0 else esperado
-    visto[de] = ronda to (maxOf(desde, n) + 1)
-    return nueva to maxOf(0, n - desde)
-}
-
-/** pizarra-78: qué contador suma un acuse que llega («la escuchó», «no sonó: …», «llegó»). */
-fun contadorDeAcuse(o: JSONObject): String {
-    val como = o.optString("como")
-    return when (o.optString("que")) {
-        "voz" -> if (como.startsWith("no sonó")) "voz.acuse.noSono" else "voz.acuse.escucho"
-        "prueba" -> "prueba.acuse"
-        "archivo" -> "archivo.acuse"
-        else -> "acuse.otro"
-    }
-}
 
 private val UN_DOCUMENTO = Regex("\"(document|found|missing)\"\\s*:")
 private val COLECCION_PEDIDA = Regex("\"collectionId\"\\s*:\\s*\"([^\"]+)\"")
@@ -136,6 +111,15 @@ object Salud {
                 p.edit().putString("contadores", m.toString()).apply()
             }
         } catch (e: Throwable) { }
+    }
+
+    /** Borra los contadores que cumplen [cual] (los de algo que ya no existe). Nunca tira. */
+    fun olvidar(c: Context, cual: (String) -> Boolean) {
+        try { synchronized(this) {
+            val p = prefs(c); val m = JSONObject(p.getString("contadores", "{}") ?: "{}")
+            m.keys().asSequence().toList().filter(cual).forEach { m.remove(it) }
+            p.edit().putString("contadores", m.toString()).apply()
+        } } catch (e: Throwable) { }
     }
 
     /** pizarra-106: cuántas lecturas de la base hizo este teléfono. Nunca tira. */
@@ -189,8 +173,7 @@ object Salud {
             val yo = n.uid ?: return
             val tel = nombreDelTelefono(c)
             val ms = with(Charla) { c.mensajesGuardados }
-            val enlace = if (!EnlaceAjustes.prendido(c)) "apagado"
-                else "${EnlaceServicio.estado} · llave ${if (EnlaceAjustes.porCuenta(c) != null) "de la cuenta" else "a mano"}"
+            val enlace = if (CamionetaAjustes.prendido(c)) "avisos de la camioneta" else "apagado"
             n.subirSalud(cuerpoSalud(BASE_DOCS, yo, tel, SELLO, contadores(c), recibidosPara(ms, yo, tel, ahora), eventos(c),
                 ms.maxOfOrNull { it.creado }.orEmpty(), enlace))
             p.edit().putLong("subido", ahora).apply()

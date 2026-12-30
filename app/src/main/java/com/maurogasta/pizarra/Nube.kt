@@ -262,7 +262,7 @@ class Nube(contexto: Context) {
 
     fun cortarLlamada(id: String, estado: String) { deTiempos(); commit(cuerpoCortar(BASE_DOCS, id, estado)); avisarCambio("llamadas") }
 
-    // ─── pizarra-71: el enlace lejos (EnlaceLejos.kt, reglas v21) ───
+    // ─── Lo de la camioneta (Camioneta.kt, reglas v21 y v22) ───
     fun enlaceEscribir(par: String, o: JSONObject) {
         val yo = deTiempos()
         commit(cuerpoEnlace(BASE_DOCS, par, yo, o) ?: throw ErrorNube("Ese mensaje no va por la base."))
@@ -281,7 +281,7 @@ class Nube(contexto: Context) {
         val leer = { codigoDeLlave(JSONArray(pedir(url, JSONObject().put("documents", JSONArray().put("$BASE_DOCS/$COLECCION_LLAVE/familia")).toString(), "application/json", token()))) }
         leer()?.let { return it }
         try { commit(cuerpoLlaveFamilia(BASE_DOCS, yo, codigoNuevo())) } catch (e: ErrorNube) { }
-        return leer() ?: throw ErrorNube("No se pudo traer la llave del enlace: ¿están publicadas las reglas v22 de Timón?")
+        return leer() ?: throw ErrorNube("No se pudo traer la llave de la familia.")
     }
 
     fun enlaceLeer(par: String, id: String): JSONObject? {

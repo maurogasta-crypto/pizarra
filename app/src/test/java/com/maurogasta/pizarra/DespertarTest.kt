@@ -13,7 +13,7 @@ class DespertarTest {
         assertFalse("un mensaje no relee las tareas", "tareas" in partesDe("mensajes"))
         assertEquals(setOf("tareas", "agenda", "hoy"), partesDe("tareas"))
         assertEquals(setOf("alarmas", "agenda"), partesDe("alertas"))
-        assertEquals("el enlace lejos no trae las tareas", setOf("enlace", "mensajes"), partesDe("todo"))
+        assertEquals("lo de la camioneta no trae las tareas", setOf("camioneta", "mensajes"), partesDe("todo"))
     }
 
     @Test fun loDesconocido_traeTodo() {
@@ -33,7 +33,7 @@ class DespertarTest {
         val t = 1_800_000_000_000L
         val barato = partesPeriodicas(t, t - 3600_000L)
         assertFalse("tareas" in barato); assertFalse("agenda" in barato); assertFalse("alarmas" in barato)
-        assertTrue("mensajes" in barato && "enlace" in barato && "llamadas" in barato)
+        assertTrue("mensajes" in barato && "camioneta" in barato && "llamadas" in barato)
         assertEquals(PARTES.toSet(), partesPeriodicas(t, t - TODO_CADA_MS))
         assertEquals(PARTES.toSet(), partesPeriodicas(t, 0L))
     }
